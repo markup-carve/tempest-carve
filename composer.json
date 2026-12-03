@@ -22,8 +22,8 @@
     ],
     "require": {
         "php": "^8.5",
-        "league/commonmark": "^2.9.2",
-        "markup-carve/carve-php": "dev-main#e8bca22808e43a2ca75b3bf46006b716db3f7f34",
+        "league/commonmark": "^2.10.10",
+        "markup-carve/carve-php": "dev-main#16069d2b7542f95483946bfe14ccdf2e45ee85d6",
         "tempest/cache": "^3.19",
         "tempest/console": "^3.19",
         "tempest/mapper": "^3.19",
@@ -31,7 +31,7 @@
         "tempest/view": "^3.19"
     },
     "require-dev": {
-        "markup-carve/tempest-highlight-carve": "dev-main#e9e2d8ad81dba284581ca941bee953045ae1041e",
+        "markup-carve/tempest-highlight-carve": "dev-main#c09cc93bc99f39929792a8526fe01309f8f23ce4",
         "php-collective/code-sniffer": "^0.6.8",
         "phpstan/phpstan": "^2.2",
         "phpunit/phpunit": "^12.5",
