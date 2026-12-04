@@ -12,8 +12,6 @@ language for documents and the web, in
 
 **[View the live demo →](https://markup-carve.github.io/tempest-carve-demo/)**
 
-Carve 0.1 users stay on the 0.1 releases and the `0.1` branch.
-
 ```sh
 composer require markup-carve/tempest-carve:^0.2
 php tempest discovery:generate --no-interaction
