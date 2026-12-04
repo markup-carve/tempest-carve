@@ -8,12 +8,11 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [Unreleased]
 
 ## [0.2.0] - 2026-11-27
-
 ### Breaking
 
 - Requires carve-php 0.2. Carve source follows the 0.2 syntax and HTML follows the 0.2 renderer; bundled fixtures use canonical 0.2 syntax (#24).
 - Options use the Carve 0.2 names for profiles, heading ids, mode, smart typography, raw HTML and URL policy (#24).
-- The engine classes are `MarkupCarve\Carve\Carve` and friends; the temporary `Carve2` names and the 0.1 code paths are gone (#25).
+- The engine classes are `MarkupCarve\Carve\Carve` and friends; the 0.1 code paths are gone (#25).
 
 ### Improvements
 
@@ -23,6 +22,10 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Named Carve 0.2 extension bundles are available through a checked factory registry; `wikilinks` takes its class and window options, `plantuml` accepts `puml`, and `softBreakMode` reaches the engine (#30).
 - The render cache key includes the installed carve-php commit, so an engine update no longer serves stale HTML (#33).
 - `composer.json` requires `league/commonmark`, which the Markdown import needs (#36).
+- Extension entries accept the `MarkupCarve\Carve\Extension\Name` cases from carve-php, as the entry itself or as its `type`. `tabs` takes `mode` (`css` or `aria`) and `external_links` takes `internal_hosts` (#41).
+- PlantUML fences are named `carve.plantuml.plantuml` and `carve.plantuml.puml`; their HTML is unchanged (#41).
+- A configured table of contents renders through carve-php's standard renderer; a renderer the host registers for the same name wins (#40).
+- Tempest Highlight highlights Carve fences that carry attributes or a title, and applies the line number and line highlight options of a fence (#38, #39).
 
 ## [0.1.3] - 2026-11-12
 

@@ -9,7 +9,7 @@ use Tempest\DateTime\Duration;
 final readonly class CarveConfig
 {
     /**
-     * @param list<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider|string|array<string, mixed>> $extensions
+     * @param list<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider|\MarkupCarve\Carve\Extension\Name|string|array<string, mixed>> $extensions
      * @param list<\MarkupCarve\Carve\Output\OutputWriter> $writers
      * @param string $cacheKeySalt
      * @param string|null $cacheStore
@@ -26,6 +26,7 @@ final readonly class CarveConfig
      * @param array<string, mixed> $urlPolicy
      * @param array<string, self> $namedRenderers
      * @param class-string<\MarkupCarve\Carve\Include\IncludeResolver>|null $includeResolver
+     * @param array<string, 'standard'|\Closure|array{standard: array<string, string>}> $renderers
      */
     public function __construct(
         public CarveProfile|string $profile = CarveProfile::Full,
@@ -45,6 +46,7 @@ final readonly class CarveConfig
         public array $namedRenderers = [],
         public ?string $includeResolver = null,
         public string $softBreakMode = 'newline',
+        public array $renderers = [],
     ) {
     }
 
