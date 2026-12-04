@@ -57,7 +57,6 @@ jobs:
           coverage: none
 
       - name: Validate Composer metadata
-        # Composer warns on the required development commit pin. Schema errors still fail validation.
         run: composer validate --no-interaction
 
       - name: Install dependencies

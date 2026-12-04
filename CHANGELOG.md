@@ -7,6 +7,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-27
 ### Breaking
 
 - Requires carve-php 0.2. Carve source follows the 0.2 syntax and HTML follows the 0.2 renderer; bundled fixtures use canonical 0.2 syntax (#24).

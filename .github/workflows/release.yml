@@ -97,6 +97,31 @@ jobs:
             exit 1
           fi
 
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      - name: Runtime dependencies use stable versions
+        run: |
+          php -r '
+          $manifest = json_decode(file_get_contents("composer.json"), true, flags: JSON_THROW_ON_ERROR);
+          foreach ($manifest["require"] as $name => $constraint) {
+              if (str_starts_with($constraint, "dev-") || str_contains($constraint, "#")) {
+                  fwrite(STDERR, "Runtime dependency $name still uses a development reference.\n");
+                  exit(1);
+              }
+          }
+          '
+
+      - name: Install and test the release package
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          php -d memory_limit=1G vendor/bin/phpunit
+          php -d memory_limit=1G vendor/bin/phpstan analyze --no-progress
+          vendor/bin/phpcs --parallel=4
+
       # GATE: the notes are not the workflow's to write. A CHANGELOG entry is
       # deliberately one or two lines for a contributor, which makes poor
       # release notes for a reader deciding whether to upgrade. A human writes
@@ -190,7 +215,8 @@ jobs:
             exit 1
           fi
           target="$(printf '%s' "$release" | jq -r '.target_commitish')"
-          if [ "$target" != "$GITHUB_SHA" ]; then
+          branch_head="$(gh api "repos/$GITHUB_REPOSITORY/branches/$target" --jq '.commit.sha' 2>/dev/null || true)"
+          if [ "$target" != "$GITHUB_SHA" ] && [ "${branch_head:-}" != "$GITHUB_SHA" ]; then
             echo "::error::The draft for $VERSION now targets $target, not the approved commit $GITHUB_SHA. Re-run the workflow."
             exit 1
           fi

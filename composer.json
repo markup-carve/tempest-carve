@@ -23,7 +23,7 @@
     "require": {
         "php": "^8.5",
         "league/commonmark": "^2.10.10",
-        "markup-carve/carve-php": "dev-main#0d2e56c680fffccfc5b9fc12052344b61d36f01e",
+        "markup-carve/carve-php": "^0.2",
         "tempest/cache": "^3.19",
         "tempest/console": "^3.19",
         "tempest/mapper": "^3.19",
@@ -31,7 +31,7 @@
         "tempest/view": "^3.19"
     },
     "require-dev": {
-        "markup-carve/tempest-highlight-carve": "dev-main#c09cc93bc99f39929792a8526fe01309f8f23ce4",
+        "markup-carve/tempest-highlight-carve": "^0.2",
         "php-collective/code-sniffer": "^0.6.8",
         "phpstan/phpstan": "^2.2",
         "phpunit/phpunit": "^12.5",
@@ -72,15 +72,5 @@
             "dealerdirect/phpcodesniffer-composer-installer": true
         },
         "sort-packages": true
-    },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/markup-carve/tempest-highlight-carve.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/markup-carve/carve-php.git"
-        }
-    ]
+    }
 }
