@@ -5,6 +5,8 @@
 [![Tempest](https://img.shields.io/badge/Tempest-%5E3.19-1a1a1a)](https://tempestphp.com/)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%209-brightgreen.svg?style=flat)](https://phpstan.org/)
 [![License](https://img.shields.io/github/license/markup-carve/tempest-carve)](LICENSE)
+[![Packagist](https://img.shields.io/packagist/v/markup-carve/tempest-carve)](https://packagist.org/packages/markup-carve/tempest-carve)
+[![Downloads](https://img.shields.io/packagist/dt/markup-carve/tempest-carve)](https://packagist.org/packages/markup-carve/tempest-carve)
 
 Render [Carve](https://markup-carve.github.io/carve/), a lightweight markup
 language for documents and the web, in
