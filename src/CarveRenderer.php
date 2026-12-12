@@ -489,7 +489,10 @@ final class CarveRenderer
                 $replacement[$definition->name] = $definition;
             }
             foreach ($definitions as $index => $definition) {
-                $definitions[$index] = $replacement[$definition->name] ?? $definition;
+                $modeDefinition = $replacement[$definition->name] ?? null;
+                if ($modeDefinition?->renderer !== null) {
+                    $definitions[$index] = $definition->withRenderer($modeDefinition->renderer);
+                }
             }
         }
         foreach ($definitions as $index => $definition) {

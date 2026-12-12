@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\Text;
+use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveRenderer;
 use MarkupCarve\Tempest\ExtensionFactory;
@@ -99,6 +100,22 @@ final class Engine021Test extends TestCase
         $renderer = new CarveRenderer($config, extensions: [new Bundle([$definition])]);
 
         self::assertStringContainsString('<p>custom-static</p>', $renderer->render("::: code-group\n```php A\na\n```\n:::\n"));
+    }
+
+    #[Test]
+    public function testTabsModeKeepsCustomStaticRenderer(): void
+    {
+        $definitions = Tabs::bundle()->definitions();
+        $definitions[1] = $definitions[1]->withBuildTimeRenderer(
+            static fn (): Element => new Element('p', [], [new Text('custom-static-tabs')]),
+        );
+        $config = new CarveConfig(mode: 'static', renderers: ['carve.tabs' => ['standard' => ['mode' => 'aria']]]);
+        $renderer = new CarveRenderer($config, extensions: [new Bundle($definitions)]);
+
+        self::assertStringContainsString(
+            '<p>custom-static-tabs</p>',
+            $renderer->render(":::: tabs\n::: tab \"One\"\nA\n:::\n::::\n"),
+        );
     }
 
     #[Test]
