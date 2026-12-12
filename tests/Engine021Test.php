@@ -35,4 +35,17 @@ final class Engine021Test extends TestCase
             $renderer->render(":::: tabs\n::: tab \"One\"\nA\n:::\n::::\n"),
         );
     }
+
+    #[Test]
+    public function testConfiguredAriaCodeGroupRemainAvailable(): void
+    {
+        $config = new CarveConfig(renderers: ['carve.codeGroup' => ['standard' => ['mode' => 'aria']]]);
+        $extension = (new ExtensionFactory())->create('code_group');
+        $renderer = new CarveRenderer($config, extensions: [$extension]);
+
+        self::assertStringContainsString(
+            'role="tablist"',
+            $renderer->render("::: code-group\n```php A\na\n```\n:::\n"),
+        );
+    }
 }

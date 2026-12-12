@@ -14,6 +14,7 @@ use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Bundle;
+use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
@@ -419,10 +420,13 @@ final class CarveRenderer
             }
         }
         foreach ($this->config->renderers as $name => $renderer) {
-            if ($name === 'carve.tabs' && is_array($renderer)) {
+            if (($name === 'carve.tabs' || $name === 'carve.codeGroup') && is_array($renderer)) {
                 continue;
             }
-            if ($renderer === 'standard' || is_array($renderer)) {
+            if (is_array($renderer)) {
+                throw new InvalidArgumentException('Unsupported renderer options for ' . $name . '. Configure its typed extension bundle.');
+            }
+            if ($renderer === 'standard') {
                 $renderers[$name] = new StandardRenderer();
             } elseif ($renderer instanceof Closure) {
                 continue;
@@ -453,15 +457,24 @@ final class CarveRenderer
     /**
      * @param list<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      *
+     * @throws \InvalidArgumentException
+     *
      * @return list<\MarkupCarve\Carve\Extension\ExtensionDefinition>
      */
     private function configuredDefinitions(array $definitions): array
     {
-        $tabs = $this->config->renderers['carve.tabs'] ?? null;
-        if (is_array($tabs) && array_key_exists('mode', $tabs['standard'])) {
-            $mode = TabsMode::from($tabs['standard']['mode']);
+        foreach (['carve.tabs', 'carve.codeGroup'] as $name) {
+            $options = $this->config->renderers[$name] ?? null;
+            if (!is_array($options)) {
+                continue;
+            }
+            if (!isset($options['standard']['mode']) || count($options['standard']) !== 1) {
+                throw new InvalidArgumentException('Unsupported renderer options for ' . $name . '.');
+            }
+            $mode = TabsMode::from($options['standard']['mode']);
             $replacement = [];
-            foreach (Tabs::bundle($mode)->definitions() as $definition) {
+            $bundle = $name === 'carve.tabs' ? Tabs::bundle($mode) : CodeGroup::bundle($mode);
+            foreach ($bundle->definitions() as $definition) {
                 $replacement[$definition->name] = $definition;
             }
             foreach ($definitions as $index => $definition) {
