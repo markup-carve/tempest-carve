@@ -6,6 +6,7 @@ namespace Tests;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveProfile;
@@ -133,9 +134,11 @@ final class EngineConfigTest extends TestCase
 
     public function testPlantumlFencesUseTheEngineNames(): void
     {
+        $provider = (new EngineExtensionFactory())->create('plantuml')[0];
+        self::assertInstanceOf(ExtensionProvider::class, $provider);
         $names = array_map(
             static fn (ExtensionDefinition $definition): string => $definition->name,
-            array_filter((new EngineExtensionFactory())->create('plantuml'), static fn ($item): bool => $item instanceof ExtensionDefinition),
+            $provider->definitions(),
         );
 
         self::assertSame(['carve.plantuml.plantuml', 'carve.plantuml.puml'], array_values($names));

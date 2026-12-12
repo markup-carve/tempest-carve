@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Include\IncludeFailure;
+use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Output\OutputWriter;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveRenderer;
@@ -38,9 +42,9 @@ final class CarvePortTest extends TestCase
                 return 'text';
             }
 
-            public function write(Node $tree, array $options = []): string
+            public function write(Document $tree, ?Options $options = null): string
             {
-                return (string)count($tree->children ?? []);
+                return (string)count($tree->children);
             }
         };
         $renderer = CarveRenderer::safe(new CarveConfig(writers: [$writer]));
@@ -60,11 +64,11 @@ final class CarvePortTest extends TestCase
     public function testRendersIncludesThroughTheCarveResolver(): void
     {
         $resolver = new class implements IncludeResolver {
-            public function resolve(array $request): array
+            public function resolve(IncludeRequest $request): IncludeResponse
             {
-                return $request['path'] === 'chapter.crv'
-                    ? ['text' => "= Included\n", 'id' => 'db:chapter']
-                    : ['error' => 'not_found'];
+                return $request->path === 'chapter.crv'
+                    ? new IncludeResponse(text: "= Included\n", id: 'db:chapter')
+                    : new IncludeResponse(failure: IncludeFailure::NotFound);
             }
         };
         $result = CarveRenderer::safe(includeResolver: $resolver)->renderIncluded('{{ chapter.crv }}');
@@ -76,11 +80,11 @@ final class CarvePortTest extends TestCase
     public function testIncludedRenderingReturnsRenderLossDiagnostics(): void
     {
         $resolver = new class implements IncludeResolver {
-            public function resolve(array $request): array
+            public function resolve(IncludeRequest $request): IncludeResponse
             {
-                return $request['path'] === 'chapter'
-                    ? ['text' => '[x](javascript:alert(1))', 'id' => 'db:chapter']
-                    : ['error' => 'not_found'];
+                return $request->path === 'chapter'
+                    ? new IncludeResponse(text: '[x](javascript:alert(1))', id: 'db:chapter')
+                    : new IncludeResponse(failure: IncludeFailure::NotFound);
             }
         };
         $result = CarveRenderer::safe(includeResolver: $resolver)->renderIncluded('{{ chapter }}');
@@ -123,11 +127,11 @@ final class CarvePortTest extends TestCase
     public function testIncludeCallLimitIsAvailable(): void
     {
         $resolver = new class implements IncludeResolver {
-            public function resolve(array $request): array
+            public function resolve(IncludeRequest $request): IncludeResponse
             {
-                return $request['path'] === 'resolved'
-                    ? ['text' => 'ok', 'id' => 'resolved']
-                    : ['error' => 'not_found'];
+                return $request->path === 'resolved'
+                    ? new IncludeResponse(text: 'ok', id: 'resolved')
+                    : new IncludeResponse(failure: IncludeFailure::NotFound);
             }
         };
         $renderer = CarveRenderer::safe(includeResolver: $resolver);

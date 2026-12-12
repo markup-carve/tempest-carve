@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Extension\Navigation;
-use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveProfile;
 use MarkupCarve\Tempest\CarveRenderer;
@@ -144,7 +144,7 @@ final class CarveRendererTest extends TestCase
     public function testStrictLossesRejectsADeniedDestination(): void
     {
         // C2-T-040 names Carve's strict render error.
-        $this->expectException(RenderError::class);
+        $this->expectException(CarveRenderError::class);
 
         CarveRenderer::safe()->renderWithReport('[x](javascript:alert(1))', strictLosses: true);
     }

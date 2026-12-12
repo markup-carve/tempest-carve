@@ -16,6 +16,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Improvements
 
 - Require carve-php 0.2.1 for rendering, conversion, formatting, and diagnostics.
+- Show package and CI status badges in the README (#47).
+- Cancel superseded pull request CI runs to keep the current run visible.
 
 ## [0.2.0] - 2026-12-04
 ### Breaking
