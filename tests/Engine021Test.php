@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use InvalidArgumentException;
+use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveRenderer;
 use MarkupCarve\Tempest\ExtensionFactory;
@@ -59,5 +61,28 @@ final class Engine021Test extends TestCase
         $html = $renderer->render("::: code-group\n```php A\na\n```\n:::\n");
         self::assertStringContainsString('role="tablist"', $html);
         self::assertStringContainsString('class="my-wrap"', $html);
+    }
+
+    #[Test]
+    public function testUnknownUrlPolicyKeysAreRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        CarveRenderer::safe(new CarveConfig(urlPolicy: ['dney' => ['https']]))->render('[x](https://example.com)');
+    }
+
+    #[Test]
+    public function testAriaModeKeepsDirectBundleOptionsAndHighlighter(): void
+    {
+        $config = new CarveConfig(renderers: ['carve.codeGroup' => ['standard' => ['mode' => 'aria']]]);
+        $extension = CodeGroup::bundle(
+            wrapperClass: 'direct-wrap',
+            highlighter: static fn (string $code, ?string $language): string => '<b>custom</b>',
+        );
+        $renderer = new CarveRenderer($config, extensions: [$extension]);
+
+        $html = $renderer->render("::: code-group\n```php A\na\n```\n:::\n");
+        self::assertStringContainsString('role="tablist"', $html);
+        self::assertStringContainsString('class="direct-wrap"', $html);
+        self::assertStringContainsString('<b>custom</b>', $html);
     }
 }

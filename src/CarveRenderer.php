@@ -410,20 +410,19 @@ final class CarveRenderer
                 $headingShift = min(5, $headingShift + $extension->shift);
             }
         }
-        $extensions = $this->htmlExtensions();
+        [$definitions] = self::orderedExtensions($this->htmlExtensions());
         $codeGroupRenderer = $this->config->renderers['carve.codeGroup'] ?? null;
         if (is_array($codeGroupRenderer)) {
             if (!isset($codeGroupRenderer['standard']['mode']) || count($codeGroupRenderer['standard']) !== 1) {
                 throw new InvalidArgumentException('Unsupported renderer options for carve.codeGroup.');
             }
             $mode = TabsMode::from($codeGroupRenderer['standard']['mode']);
-            foreach ($extensions as $index => $extension) {
-                if ($extension instanceof ConfiguredCodeGroup) {
-                    $extensions[$index] = $extension->withMode($mode);
+            foreach ($definitions as $index => $definition) {
+                if ($definition->name === 'carve.codeGroup') {
+                    $definitions[$index] = CodeGroupMode::apply($definition, $mode);
                 }
             }
         }
-        [$definitions] = self::orderedExtensions($extensions);
         $definitions = $this->configuredDefinitions(array_values($definitions));
         $renderers = [];
         foreach ($definitions as $extension) {
@@ -537,6 +536,12 @@ final class CarveRenderer
 
     private function urlPolicy(): UrlPolicy
     {
+        foreach (array_keys($this->config->urlPolicy) as $key) {
+            if ($key !== 'allow' && $key !== 'deny') {
+                throw new InvalidArgumentException('Unknown URL policy option ' . $key . '.');
+            }
+        }
+
         return new UrlPolicy(
             allow: $this->urlSchemes('allow'),
             deny: $this->urlSchemes('deny'),
