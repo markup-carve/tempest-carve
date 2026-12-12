@@ -386,7 +386,21 @@ final class CarveRenderer
                 }
                 if ($entry->documentTransform !== null) {
                     $transforms[] = new DocumentTransform($entry->name, $entry->documentTransform);
-                    $entry = new ExtensionDefinition($entry->name, $entry->version, $entry->slots, $entry->matcher, $entry->parent, $entry->transform, $entry->renderer, $entry->buildTimeRenderer, $entry->semanticKeys, $entry->quotes);
+                    $entry = new ExtensionDefinition(
+                        $entry->name,
+                        $entry->version,
+                        $entry->slots,
+                        $entry->matcher,
+                        $entry->parent,
+                        $entry->transform,
+                        $entry->renderer,
+                        $entry->buildTimeRenderer,
+                        $entry->semanticKeys,
+                        $entry->quotes,
+                        exporters: $entry->exporters,
+                        apostrophe: $entry->apostrophe,
+                        trustedRaw: $entry->trustedRaw,
+                    );
                 }
                 $definitions[] = $entry;
             }
