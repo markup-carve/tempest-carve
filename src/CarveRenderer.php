@@ -493,13 +493,28 @@ final class CarveRenderer
             }
         }
         foreach ($definitions as $index => $definition) {
-            $renderer = $this->config->renderers[$definition->name] ?? null;
+            $renderer = $this->configuredRenderer($definition->name);
             if ($renderer instanceof Closure) {
                 $definitions[$index] = self::withCustomRenderer($definition, $renderer);
             }
         }
 
         return $definitions;
+    }
+
+    private function configuredRenderer(string $name): ?Closure
+    {
+        $exact = $this->config->renderers[$name] ?? null;
+        if ($exact instanceof Closure) {
+            return $exact;
+        }
+        foreach ($this->config->renderers as $row => $renderer) {
+            if ($renderer instanceof Closure && str_starts_with($name, $row . '.')) {
+                return $renderer;
+            }
+        }
+
+        return null;
     }
 
     private static function withCustomRenderer(ExtensionDefinition $definition, Closure $renderer): ExtensionDefinition
@@ -524,7 +539,7 @@ final class CarveRenderer
             $definition->parent,
             $definition->transform,
             $output,
-            $definition->buildTimeRenderer,
+            $output,
             $definition->semanticKeys,
             $definition->quotes,
             $definition->documentTransform,

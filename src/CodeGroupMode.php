@@ -40,7 +40,7 @@ final class CodeGroupMode
             throw new InvalidArgumentException('Cannot change the mode of a custom code group renderer.');
         }
 
-        return CodeGroup::bundle(
+        $replacement = CodeGroup::bundle(
             $mode,
             self::string($group, 'wrapperClass'),
             self::string($group, 'panelClass'),
@@ -50,6 +50,11 @@ final class CodeGroupMode
             self::nullableString($group, 'groupLabel'),
             self::nullableClosure($group, 'highlighter'),
         )->definitions()[0];
+        if ($replacement->renderer === null) {
+            throw new InvalidArgumentException('Code group mode has no renderer.');
+        }
+
+        return $definition->withRenderer($replacement->renderer);
     }
 
     private static function string(CodeGroup $group, string $field): string

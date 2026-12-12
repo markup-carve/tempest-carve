@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Tests;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\CodeGroup;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveRenderer;
 use MarkupCarve\Tempest\ExtensionFactory;
@@ -84,5 +87,36 @@ final class Engine021Test extends TestCase
         self::assertStringContainsString('role="tablist"', $html);
         self::assertStringContainsString('class="direct-wrap"', $html);
         self::assertStringContainsString('<b>custom</b>', $html);
+    }
+
+    #[Test]
+    public function testCodeGroupModeKeepsCustomStaticRenderer(): void
+    {
+        $definition = CodeGroup::bundle()->definitions()[0]->withBuildTimeRenderer(
+            static fn (): Element => new Element('p', [], [new Text('custom-static')]),
+        );
+        $config = new CarveConfig(mode: 'static', renderers: ['carve.codeGroup' => ['standard' => ['mode' => 'aria']]]);
+        $renderer = new CarveRenderer($config, extensions: [new Bundle([$definition])]);
+
+        self::assertStringContainsString('<p>custom-static</p>', $renderer->render("::: code-group\n```php A\na\n```\n:::\n"));
+    }
+
+    #[Test]
+    public function testConfiguredRendererWorksInStaticMode(): void
+    {
+        $config = new CarveConfig(mode: 'static', renderers: ['carve.toc' => static fn (): string => '<nav>custom</nav>']);
+        $extension = (new ExtensionFactory())->create('table_of_contents');
+
+        self::assertStringContainsString('<nav>custom</nav>', (new CarveRenderer($config, extensions: [$extension]))->render("= A\n\n== B\n"));
+    }
+
+    #[Test]
+    public function testConfiguredParentRendererAppliesToItsExtensionRows(): void
+    {
+        $config = new CarveConfig(renderers: ['carve.codeCallouts' => static fn (): string => '<p>custom</p>']);
+        $extension = (new ExtensionFactory())->create('code_callouts');
+        $html = (new CarveRenderer($config, extensions: [$extension]))->render("```php\nx <1>\n```\n\n<1> Item\n");
+
+        self::assertSame(2, substr_count($html, '<p>custom</p>'));
     }
 }

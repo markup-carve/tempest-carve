@@ -13,6 +13,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - Update the integration for the typed carve-php 0.2.1 API, including immutable trees and typed options.
 - Preserve configured code group classes when selecting ARIA tab mode.
+- Keep custom renderers active in static mode and for extension subrows, and reject unknown URL policy keys.
 
 ### Improvements
 
