@@ -9,6 +9,9 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Name;
 
+/**
+ * @phpstan-type OptionValue scalar|null|array<array-key, OptionValue>
+ */
 class EngineExtensionFactory
 {
     /**
@@ -23,7 +26,7 @@ class EngineExtensionFactory
     }
 
     /**
-     * @param \MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider|\MarkupCarve\Carve\Extension\Name|array<mixed, mixed>|string $config
+     * @param \MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider|\MarkupCarve\Carve\Extension\Name|array<string, OptionValue>|string $config
      *
      * @throws \InvalidArgumentException
      *
@@ -58,9 +61,18 @@ class EngineExtensionFactory
                 is_string($type) ? $type : get_debug_type($type),
             ));
         }
-        unset($config['type']);
+        $options = [];
+        foreach ($config as $key => $value) {
+            if ($key === 'type') {
+                continue;
+            }
+            if ($value instanceof Name) {
+                throw new InvalidArgumentException('An extension option cannot be an extension name.');
+            }
+            $options[$key] = $value;
+        }
 
-        return $name->create($config);
+        return [$name->create($options)];
     }
 
     /**

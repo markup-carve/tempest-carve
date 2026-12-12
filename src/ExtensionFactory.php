@@ -6,15 +6,28 @@ namespace MarkupCarve\Tempest;
 
 use Closure;
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionPayloadItem;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Name;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Wikilinks;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Tempest\Highlight\TempestHighlightExtension;
 
+/**
+ * @phpstan-type OptionValue scalar|null|array<array-key, OptionValue>
+ */
 final class ExtensionFactory
 {
     /**
@@ -74,28 +87,31 @@ final class ExtensionFactory
             return new ExtensionDefinition(
                 'tempest.fenced.' . $language,
                 '1',
-                matcher: ['form' => 'fence', 'name' => $language],
-                transform: static function (Claim $claim) use ($language): Node {
-                    $node = new Node('block_extension', []);
-                    $node->f = [
-                        'name' => 'tempest.fenced.' . $language,
-                        'version' => '1',
-                        'props' => ['body' => $claim->source['body'] ?? ''],
-                        'source' => $claim->source,
-                        'fallback' => [$claim->copyNode()],
-                    ];
+                matcher: new Matcher(BlockExtensionForm::Fence, $language),
+                transform: static function (Claim $claim) use ($language): ?BlockExtension {
+                    $fence = $claim->typedNode();
+                    if (!$fence instanceof CodeBlock) {
+                        return null;
+                    }
+                    if (!$claim->source instanceof BlockExtensionSource) {
+                        return null;
+                    }
 
-                    return $node;
-                },
-                renderer: static function (Node $node, RenderHost $host) use ($language): string {
-                    $props = $node->f['props'] ?? null;
-                    $body = is_array($props) && is_string($props['body'] ?? null) ? $props['body'] : '';
-
-                    return sprintf(
-                        '<pre class="%s">%s</pre>',
-                        RenderHost::escapeAttribute($language),
-                        RenderHost::escapeText($body),
+                    return new BlockExtension(
+                        [],
+                        'tempest.fenced.' . $language,
+                        [$fence->withAttrs(null)],
+                        '1',
+                        props: new JsonValue(json_encode(['body' => $fence->value], JSON_THROW_ON_ERROR)),
+                        payload: [new BlockExtensionPayloadItem('text/plain', new JsonValue(json_encode($fence->value, JSON_THROW_ON_ERROR)))],
+                        attrs: $fence->attrs,
+                        source: $claim->source,
                     );
+                },
+                renderer: static function (TypedNode $node, RenderHost $host) use ($language): Element {
+                    $fence = $node instanceof BlockExtension ? $node->fallback[0] ?? null : null;
+
+                    return new Element('pre', [new Attribute('class', $language)], [new Text($fence instanceof CodeBlock ? $fence->value : '')]);
                 },
             );
         }
@@ -113,9 +129,21 @@ final class ExtensionFactory
 
     /**
      * @param array<string, mixed>|string $entry
+     *
+     * @throws \InvalidArgumentException
      */
     private function fromEngine(array|string $entry): ExtensionDefinition|ExtensionProvider
     {
+        if (is_array($entry)) {
+            $options = [];
+            foreach ($entry as $key => $value) {
+                if (!$this->isPlainData($value)) {
+                    throw new InvalidArgumentException('Carve extension options must contain only decoded data.');
+                }
+                $options[$key] = $value;
+            }
+            $entry = $options;
+        }
         $definitions = (new EngineExtensionFactory())->create($entry);
         if (count($definitions) === 1) {
             return $definitions[0];
@@ -192,6 +220,9 @@ final class ExtensionFactory
         return $entry;
     }
 
+    /**
+     * @phpstan-assert-if-true OptionValue $value
+     */
     private function isPlainData(mixed $value): bool
     {
         if (is_array($value)) {
