@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Tests;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\CodeGroup;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\Text;
+use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveRenderer;
@@ -116,6 +119,21 @@ final class Engine021Test extends TestCase
             '<p>custom-static-tabs</p>',
             $renderer->render(":::: tabs\n::: tab \"One\"\nA\n:::\n::::\n"),
         );
+    }
+
+    #[Test]
+    public function testDocumentTransformKeepsSmartQuoteMetadata(): void
+    {
+        $quotes = SmartQuotes::bundle(closeSingleQuote: '☀')->definitions()[0];
+        $definition = new ExtensionDefinition(
+            $quotes->name,
+            $quotes->version,
+            quotes: $quotes->quotes,
+            documentTransform: static fn (Document $view): Document => $view,
+            apostrophe: $quotes->apostrophe,
+        );
+
+        self::assertStringContainsString('don☀t', (new CarveRenderer(extensions: [$definition]))->render("don't\n"));
     }
 
     #[Test]
