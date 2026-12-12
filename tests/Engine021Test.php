@@ -136,4 +136,18 @@ final class Engine021Test extends TestCase
 
         self::assertSame(2, substr_count($html, '<p>custom</p>'));
     }
+
+    #[Test]
+    public function testExactRendererSelectionWinsOverParentRow(): void
+    {
+        $config = new CarveConfig(renderers: [
+            'carve.codeCallouts' => static fn (): string => '<p>custom</p>',
+            'carve.codeCallouts.code' => 'standard',
+        ]);
+        $extension = (new ExtensionFactory())->create('code_callouts');
+        $html = (new CarveRenderer($config, extensions: [$extension]))->render("```php\nx <1>\n```\n\n<1> Item\n");
+
+        self::assertSame(1, substr_count($html, '<p>custom</p>'));
+        self::assertStringContainsString('class="callout"', $html);
+    }
 }

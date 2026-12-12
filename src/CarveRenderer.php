@@ -507,9 +507,10 @@ final class CarveRenderer
 
     private function configuredRenderer(string $name): ?Closure
     {
-        $exact = $this->config->renderers[$name] ?? null;
-        if ($exact instanceof Closure) {
-            return $exact;
+        if (array_key_exists($name, $this->config->renderers)) {
+            $exact = $this->config->renderers[$name];
+
+            return $exact instanceof Closure ? $exact : null;
         }
         foreach ($this->config->renderers as $row => $renderer) {
             if ($renderer instanceof Closure && str_starts_with($name, $row . '.')) {
