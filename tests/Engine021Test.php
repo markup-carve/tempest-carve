@@ -48,4 +48,16 @@ final class Engine021Test extends TestCase
             $renderer->render("::: code-group\n```php A\na\n```\n:::\n"),
         );
     }
+
+    #[Test]
+    public function testAriaCodeGroupKeepsItsConfiguredWrapperClass(): void
+    {
+        $config = new CarveConfig(renderers: ['carve.codeGroup' => ['standard' => ['mode' => 'aria']]]);
+        $extension = (new ExtensionFactory())->create(['type' => 'code_group', 'wrapper_class' => 'my-wrap']);
+        $renderer = new CarveRenderer($config, extensions: [$extension]);
+
+        $html = $renderer->render("::: code-group\n```php A\na\n```\n:::\n");
+        self::assertStringContainsString('role="tablist"', $html);
+        self::assertStringContainsString('class="my-wrap"', $html);
+    }
 }

@@ -14,7 +14,6 @@ use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Bundle;
-use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
@@ -411,7 +410,20 @@ final class CarveRenderer
                 $headingShift = min(5, $headingShift + $extension->shift);
             }
         }
-        [$definitions] = self::orderedExtensions($this->htmlExtensions());
+        $extensions = $this->htmlExtensions();
+        $codeGroupRenderer = $this->config->renderers['carve.codeGroup'] ?? null;
+        if (is_array($codeGroupRenderer)) {
+            if (!isset($codeGroupRenderer['standard']['mode']) || count($codeGroupRenderer['standard']) !== 1) {
+                throw new InvalidArgumentException('Unsupported renderer options for carve.codeGroup.');
+            }
+            $mode = TabsMode::from($codeGroupRenderer['standard']['mode']);
+            foreach ($extensions as $index => $extension) {
+                if ($extension instanceof ConfiguredCodeGroup) {
+                    $extensions[$index] = $extension->withMode($mode);
+                }
+            }
+        }
+        [$definitions] = self::orderedExtensions($extensions);
         $definitions = $this->configuredDefinitions(array_values($definitions));
         $renderers = [];
         foreach ($definitions as $extension) {
@@ -463,7 +475,7 @@ final class CarveRenderer
      */
     private function configuredDefinitions(array $definitions): array
     {
-        foreach (['carve.tabs', 'carve.codeGroup'] as $name) {
+        foreach (['carve.tabs'] as $name) {
             $options = $this->config->renderers[$name] ?? null;
             if (!is_array($options)) {
                 continue;
@@ -473,7 +485,7 @@ final class CarveRenderer
             }
             $mode = TabsMode::from($options['standard']['mode']);
             $replacement = [];
-            $bundle = $name === 'carve.tabs' ? Tabs::bundle($mode) : CodeGroup::bundle($mode);
+            $bundle = Tabs::bundle($mode);
             foreach ($bundle->definitions() as $definition) {
                 $replacement[$definition->name] = $definition;
             }

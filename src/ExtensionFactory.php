@@ -49,6 +49,18 @@ final class ExtensionFactory
 
             return new TempestHighlightExtension();
         }
+        if ($type === 'code_group') {
+            $this->fromEngine(['type' => $type] + $config);
+            $options = [];
+            foreach ($config as $key => $value) {
+                if (!is_string($value) && $value !== null) {
+                    throw new InvalidArgumentException('Code group options must be strings or null.');
+                }
+                $options[$key] = $value;
+            }
+
+            return new ConfiguredCodeGroup($options);
+        }
         if ($type === 'wikilinks') {
             $this->only($config, ['url_template', 'url_generator', 'css_class', 'new_window'], $type);
             $template = $config['url_template'] ?? null;
