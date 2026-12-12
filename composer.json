@@ -23,7 +23,7 @@
     "require": {
         "php": "^8.5",
         "league/commonmark": "^2.10.10",
-        "markup-carve/carve-php": "dev-main#ad9548152e68e08e8567e43e5caf3622af3c4c5a as 0.2.1",
+        "markup-carve/carve-php": "dev-main#afae19a313bcad5d816b79fa3c81138688331840 as 0.2.1",
         "tempest/cache": "^3.19",
         "tempest/console": "^3.19",
         "tempest/mapper": "^3.19",
