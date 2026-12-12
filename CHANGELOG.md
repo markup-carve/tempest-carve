@@ -7,6 +7,16 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
+### Fixes
+
+- Update the integration for the typed carve-php 0.2.1 API, including immutable trees and typed options.
+
+### Improvements
+
+- Require carve-php 0.2.1 for rendering, conversion, formatting, and diagnostics.
+
 ## [0.2.0] - 2026-12-04
 ### Breaking
 
