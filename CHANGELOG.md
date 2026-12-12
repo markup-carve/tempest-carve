@@ -7,6 +7,20 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
+### Fixes
+
+- Update the integration for the typed carve-php 0.2.1 API, including immutable trees and typed options.
+- Preserve configured code group classes when selecting ARIA tab mode.
+- Keep custom renderers active in static mode and for extension subrows, and reject unknown URL policy keys.
+
+### Improvements
+
+- Require carve-php 0.2.1 for rendering, conversion, formatting, and diagnostics.
+- Show package and CI status badges in the README (#47).
+- Cancel superseded pull request CI runs to keep the current run visible.
+
 ## [0.2.0] - 2026-12-04
 ### Breaking
 

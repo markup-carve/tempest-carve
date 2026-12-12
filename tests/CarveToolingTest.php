@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveRenderer;
 use MarkupCarve\Tempest\ExtensionFactory;
@@ -50,7 +51,7 @@ final class CarveToolingTest extends TestCase
 
         // C2-T-005 provides the public Carve lint call for both paths.
         self::assertStringContainsString('Carve::lint($source', $renderer);
-        self::assertStringContainsString("'includes' =>", $renderer);
+        self::assertStringContainsString('includes: new Includes(', $renderer);
     }
 
     #[Test]
@@ -277,9 +278,9 @@ final class CarveToolingTest extends TestCase
     #[Test]
     public function testHighlightExtensionStillWorksWhenPassedDirectlyToCarve(): void
     {
-        $html = Carve::toHtml("```php\n\$a = 1;\n```\n", [
-            'extensions' => [new TempestHighlightExtension()],
-        ]);
+        $html = Carve::render("```php\n\$a = 1;\n```\n", new Options(
+            extensions: [new TempestHighlightExtension()],
+        ));
 
         self::assertStringContainsString('<span class="hl-variable">$a</span>', $html);
     }

@@ -4,13 +4,22 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Tempest\Highlight;
 
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionPayloadItem;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Extension\AttributeMode;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Extension\RenderHost;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\TempestHighlight\CarveLanguage;
 use Tempest\Highlight\Highlighter;
 
@@ -35,43 +44,48 @@ final class TempestHighlightExtension implements ExtensionProvider
             $definitions[] = new ExtensionDefinition(
                 'tempest.highlight.' . $language,
                 '1',
-                matcher: ['form' => 'fence', 'name' => $language],
-                transform: static function (Claim $claim) use ($language): Node {
-                    $node = new Node('block_extension', []);
-                    $node->f = [
-                        'name' => 'tempest.highlight.' . $language,
-                        'version' => '1',
-                        'props' => ['language' => $language, 'code' => $claim->source['body'] ?? ''],
-                        'source' => $claim->source,
-                        'fallback' => [$claim->copyNode()],
-                    ];
-                    $node->f['attrs'] = $claim->node->f['attrs'] ?? null;
-                    $node->f['title'] = $claim->node->f['title'] ?? null;
-
-                    return $node;
-                },
-                renderer: function (Node $node, RenderHost $host) use ($language): string {
-                    $props = $node->f['props'] ?? null;
-                    $code = is_array($props) && is_string($props['code'] ?? null) ? $props['code'] : '';
-                    $highlighted = $this->highlighter()->parse($code, $language);
-                    $attrs = $host->attributes($node);
-                    $title = $node->f['title'] ?? null;
-                    $authored = $node->f['attrs'] ?? null;
-                    if (is_array($title) && !($authored instanceof Attrs && $authored->get('title') !== null)) {
-                        $attrs .= ' title="' . RenderHost::escapeAttribute(PlainText::of(PlainText::nodes($title))) . '"';
+                matcher: new Matcher(BlockExtensionForm::Fence, $language),
+                transform: static function (Claim $claim) use ($language): ?BlockExtension {
+                    $fence = $claim->typedNode();
+                    if (!$fence instanceof CodeBlock) {
+                        return null;
+                    }
+                    if (!$claim->source instanceof BlockExtensionSource) {
+                        return null;
                     }
 
-                    return sprintf('<pre%s><code class="language-%s">%s</code></pre>', $attrs, RenderHost::escapeAttribute($language), $highlighted);
+                    return new BlockExtension(
+                        [],
+                        'tempest.highlight.' . $language,
+                        [$fence->withAttrs(null)],
+                        '1',
+                        props: new JsonValue(json_encode(['language' => $language, 'code' => $fence->value], JSON_THROW_ON_ERROR)),
+                        payload: [new BlockExtensionPayloadItem('text/plain', new JsonValue(json_encode($fence->value, JSON_THROW_ON_ERROR)))],
+                        attrs: $fence->attrs,
+                        source: $claim->source,
+                    );
                 },
+                renderer: function (TypedNode $node, RenderHost $host) use ($language): Element {
+                    $fence = $node instanceof BlockExtension ? $node->fallback[0] ?? null : null;
+                    $code = $fence instanceof CodeBlock ? $fence->value : '';
+                    $attrs = $host->attributes($node, AttributeMode::Block);
+                    $title = $fence instanceof CodeBlock ? $fence->title : null;
+                    if ($title !== null && self::attribute($node->attrs?->keyValues, 'title') === null) {
+                        $attrs[] = new Attribute('title', $host->plainText($title));
+                    }
+
+                    return new Element('pre', $attrs, [new Element('code', [new Attribute('class', 'language-' . $language)], [new Raw($this->highlighter()->parse($code, $language))])]);
+                },
+                trustedRaw: true,
             );
         }
 
         return $definitions;
     }
 
-    public function renderCodeBlock(Node $node, string $defaultHtml): ?string
+    public function renderCodeBlock(CodeBlock $node, string $defaultHtml): ?string
     {
-        $syntax = $node->f['syntax'] ?? null;
+        $syntax = $node->syntax;
         if (!is_string($syntax) || $syntax === '') {
             return null;
         }
@@ -83,14 +97,12 @@ final class TempestHighlightExtension implements ExtensionProvider
             return null;
         }
 
-        $attrs = $node->f['attrs'] ?? null;
-        $attrs = $attrs instanceof Attrs ? $attrs : null;
-        $numbered = $attrs !== null && in_array('line-numbers', $attrs->classes, true);
-        $startValue = $attrs?->get('data-line-start');
+        $attrs = $node->attrs;
+        $numbered = in_array('line-numbers', $attrs->classes ?? [], true);
+        $startValue = self::attribute($attrs?->keyValues, 'data-line-start');
         $validStart = is_string($startValue) && preg_match('/\A[1-9][0-9]*\z/', $startValue) === 1;
         $start = $validStart ? $startValue : '1';
-        $code = $node->f['value'] ?? '';
-        $code = is_string($code) ? $code : '';
+        $code = $node->value;
         $lineCount = substr_count($code, "\n") + (str_ends_with($code, "\n") ? 0 : 1);
         $manualGutter = $numbered && (
             self::compareDecimal($start, (string)PHP_INT_MAX) > 0
@@ -102,12 +114,27 @@ final class TempestHighlightExtension implements ExtensionProvider
         }
 
         $html = $highlighter->parse($code, $language);
-        $selected = self::selectedLines($attrs?->get('data-highlight'), $lineCount);
+        $selected = self::selectedLines(self::attribute($attrs?->keyValues, 'data-highlight'), $lineCount);
         if ($selected !== [] || $manualGutter) {
             $html = self::decorateLines($html, $selected, $manualGutter ? $start : null);
         }
 
         return $parts[1] . $html . $parts[2];
+    }
+
+    /**
+     * @param list<array{string, string}>|null $pairs
+     * @param string $name
+     */
+    private static function attribute(?array $pairs, string $name): ?string
+    {
+        foreach ($pairs ?? [] as [$key, $value]) {
+            if ($key === $name) {
+                return $value;
+            }
+        }
+
+        return null;
     }
 
     /**

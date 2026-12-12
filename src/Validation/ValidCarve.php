@@ -8,6 +8,9 @@ use Attribute;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Tempest\CarveProfile;
 use Tempest\Validation\HasErrorMessage;
 use Tempest\Validation\Rule;
@@ -42,15 +45,15 @@ final class ValidCarve implements Rule, HasErrorMessage
         }
 
         try {
-            $result = Carve::renderWithDiagnostics($value, ['profile' => $this->profile === null ? 'full' : $this->profile->value]);
+            $result = Carve::renderWithDiagnostics($value, new Options(profile: RenderProfile::from($this->profile === null ? 'full' : $this->profile->value)));
         } catch (CarveException $exception) {
             return $this->fail($exception->getMessage());
         }
         foreach ($result->diagnostics as $diagnostic) {
-            if (str_starts_with($diagnostic->code, 'profile-')) {
+            if (str_starts_with($diagnostic->code->value, 'profile-')) {
                 return $this->fail(sprintf('markup is not allowed by the %s profile', $this->profile === null ? 'configured' : $this->profile->value));
             }
-            if ($this->strict && $diagnostic->channel === 'parse') {
+            if ($this->strict && $diagnostic->channel === Channel::Parse) {
                 return $this->fail($diagnostic->message);
             }
         }

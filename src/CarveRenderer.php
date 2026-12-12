@@ -7,16 +7,38 @@ namespace MarkupCarve\Tempest;
 use Closure;
 use Composer\InstalledVersions;
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveRenderError;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Raw;
+use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Extension\TabsMode;
+use MarkupCarve\Carve\Include\IncludeDependency;
+use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\OptionDefault;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Option\Renderers;
+use MarkupCarve\Carve\Option\RenderMode;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\SoftBreak;
+use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Option\UrlPolicy;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Output\WriterRegistry;
-use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Tempest\Highlight\TempestHighlightExtension;
 use MarkupCarve\Tempest\Internal\OutputFormat;
@@ -141,25 +163,17 @@ final class CarveRenderer
             : null;
         $includeSources = [];
         $resolver = $this->capturingResolver($this->includeResolver, $includeSources);
-        $engineOptions = $this->options($profile);
-        $engineOptions['includes'] = [
-            'resolver' => $resolver,
-            'file' => $options->currentPath,
-            'depth' => $options->depthLimit,
-            'maxDiagnostics' => $options->warningLimit,
-        ];
-        if ($options->byteBudget !== null) {
-            $engineOptions['includes']['bytes'] = $options->byteBudget;
-        }
-        $parsed = Carve::parseWithDiagnostics($source, [
-            'extensions' => $this->htmlExtensions(),
-            'headingIds' => $this->config->headingIds,
-            'includes' => $engineOptions['includes'],
-        ]);
+        $includes = new Includes($resolver, $options->currentPath, $options->depthLimit, $options->byteBudget, $options->warningLimit);
+        $engineOptions = $this->options($profile, $includes);
+        $parsed = Carve::parseWithDiagnostics($source, new Options(
+            extensions: $this->htmlExtensions(),
+            headingIds: HeadingIds::from($this->config->headingIds),
+            includes: $includes,
+        ));
         $dependencies = array_values(array_map(
-            static fn (array $entry): array => [
-                'target' => $entry['file'] ?? $entry['path'],
-                'resolved' => $entry['read'],
+            static fn (IncludeDependency $entry): array => [
+                'target' => $entry->file ?? $entry->path,
+                'resolved' => $entry->read,
             ],
             Carve::includeDependencies($parsed->tree),
         ));
@@ -206,14 +220,14 @@ final class CarveRenderer
         $losses = [];
         foreach ($result->diagnostics as $diagnostic) {
             $row = $this->diagnosticArray($diagnostic, $source);
-            if ($diagnostic->channel === 'render-loss') {
+            if ($diagnostic->channel === Channel::RenderLoss) {
                 $losses[] = $row;
             } else {
                 $parse[] = $row;
             }
         }
         if ($strictLosses && $losses !== []) {
-            $this->renderEngine($source, array_replace($options, ['strictLosses' => true]));
+            $this->renderEngine($source, $this->options($profile, strictLosses: true));
         }
 
         return new RenderReport(
@@ -231,10 +245,10 @@ final class CarveRenderer
      */
     public function lint(string $source): array
     {
-        return $this->lintFindings(Carve::lint($source, [
-            'extensions' => $this->extensions,
-            'headingIds' => $this->config->headingIds,
-        ]), $source);
+        return $this->lintFindings(Carve::lint($source, new Options(
+            extensions: $this->extensions,
+            headingIds: HeadingIds::from($this->config->headingIds),
+        )), $source);
     }
 
     /**
@@ -254,17 +268,17 @@ final class CarveRenderer
         $resolver ??= $this->includeResolver
             ?? throw new InvalidArgumentException('No Carve include resolver is configured.');
         $includeSources = [];
-        $options = [
-            'extensions' => $this->extensions,
-            'includes' => ['resolver' => $this->capturingResolver($resolver, $includeSources), 'file' => $sourcePath],
-        ];
+        $options = new Options(
+            extensions: $this->extensions,
+            includes: new Includes($this->capturingResolver($resolver, $includeSources), $sourcePath),
+        );
 
         return $this->lintFindings(Carve::lint($source, $options), $source, $includeSources);
     }
 
     public function format(string $source, bool $alignTables = false): string
     {
-        return Carve::format($source, ['alignTables' => $alignTables, 'extensions' => $this->extensions]);
+        return Carve::format($source, new Options(alignTables: $alignTables, extensions: $this->extensions));
     }
 
     /**
@@ -272,12 +286,12 @@ final class CarveRenderer
      */
     public function fromMarkdown(string $source): string
     {
-        return Carve::importDocument($source, ['from' => 'gfm'])->source;
+        return Carve::importDocument($source, host: new PhpImport(ImportFormat::Gfm))->source;
     }
 
     public function fromHtml(string $source): string
     {
-        return Carve::importDocument($source, ['from' => 'html'])->source;
+        return Carve::importDocument($source, host: new PhpImport(ImportFormat::Html))->source;
     }
 
     private function renderOutput(OutputFormat $output, string $source, CarveProfile|string|null $profile): string
@@ -294,18 +308,16 @@ final class CarveRenderer
                 throw new InvalidArgumentException(sprintf('%s writer not available yet in Carve.', ucfirst($target)));
             }
 
-            $writerOptions = $target === 'text' ? $options : [
-                'smartTypography' => $this->config->smartTypography,
-                'urlPolicy' => $this->config->urlPolicy,
-            ];
-            if ($target === 'markdown' && isset($options['headingShift'])) {
-                $writerOptions['headingShift'] = $options['headingShift'];
-            }
+            $writerOptions = $target === 'text' ? $options : new Options(
+                smartTypography: $this->config->smartTypography,
+                urlPolicy: $this->urlPolicy(),
+                headingShift: $target === 'markdown' ? $options->headingShift : OptionDefault::Unset,
+            );
 
-            return Carve::writeTo($target, Carve::parse($source, [
-                'extensions' => $this->extensions,
-                'headingIds' => $this->config->headingIds,
-            ]), $writerOptions, $this->writers);
+            return Carve::writeTo($target, Carve::parse($source, new Options(
+                extensions: $this->extensions,
+                headingIds: HeadingIds::from($this->config->headingIds),
+            )), $writerOptions, $this->writers);
         };
         if (!$this->config->cacheEnabled || $this->cache === null) {
             return $render();
@@ -325,27 +337,19 @@ final class CarveRenderer
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node|string $source
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Ast\Node\Document|string $source
+     * @param \MarkupCarve\Carve\Options $options
      *
-     * @throws \MarkupCarve\Carve\RenderError
+     * @throws \MarkupCarve\Carve\CarveRenderError
      */
-    private function renderEngine(Node|string $source, array $options): RenderResult
+    private function renderEngine(Document|string $source, Options $options): RenderResult
     {
-        [$options['extensions'], $transforms] = self::orderedExtensions($this->htmlExtensions());
-        $renderers = [];
-        foreach ($options['extensions'] as $extension) {
-            if (($extension->name === 'carve.toc' || $extension->name === 'carve.tocPlacement') && $extension->renderer === null) {
-                $renderers[$extension->name] = 'standard';
-            }
-        }
-        $options['renderers'] = array_replace($renderers, $this->config->renderers);
-
+        [, $transforms] = self::orderedExtensions($this->htmlExtensions());
         $result = Carve::renderWithDocumentTransforms($source, $transforms, $options);
-        if (($options['strictLosses'] ?? false) === true) {
-            $losses = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === 'render-loss'));
+        if ($options->strictLosses) {
+            $losses = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss));
             if ($losses !== []) {
-                throw new RenderError($losses);
+                throw new CarveRenderError($losses);
             }
         }
 
@@ -394,35 +398,196 @@ final class CarveRenderer
         return [$definitions, $transforms];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function options(CarveProfile|string|null $profile): array
+    private function options(CarveProfile|string|null $profile, ?Includes $includes = null, bool $strictLosses = false): Options
     {
-        $options = [
-            'profile' => $profile instanceof CarveProfile ? $profile->value : ($profile ?? $this->config->profileName()),
-            'smartTypography' => $this->config->smartTypography,
-            'softBreak' => $this->config->softBreakMode,
-            'sourceLines' => $this->config->sourceLines,
-            'headingIds' => $this->config->headingIds,
-            'mode' => $this->config->mode,
-            'sections' => $this->config->sections,
-            'rawHtml' => $this->config->rawHtml,
-            'extensions' => $this->extensions,
-        ];
-        if ($this->config->urlPolicy !== []) {
-            $options['urlPolicy'] = $this->config->urlPolicy;
-        }
+        $codeBlockRenderer = null;
+        $headingShift = 0;
         foreach ($this->extensions as $extension) {
             if ($extension instanceof TempestHighlightExtension) {
-                $options['codeBlockRenderer'] = $extension->renderCodeBlock(...);
+                $codeBlockRenderer = $extension->renderCodeBlock(...);
             }
             if ($extension instanceof HeadingShiftExtension) {
-                $options['headingShift'] = min(5, ($options['headingShift'] ?? 0) + $extension->shift);
+                $headingShift = min(5, $headingShift + $extension->shift);
+            }
+        }
+        [$definitions] = self::orderedExtensions($this->htmlExtensions());
+        $codeGroupRenderer = $this->config->renderers['carve.codeGroup'] ?? null;
+        if (is_array($codeGroupRenderer)) {
+            if (!isset($codeGroupRenderer['standard']['mode']) || count($codeGroupRenderer['standard']) !== 1) {
+                throw new InvalidArgumentException('Unsupported renderer options for carve.codeGroup.');
+            }
+            $mode = TabsMode::from($codeGroupRenderer['standard']['mode']);
+            foreach ($definitions as $index => $definition) {
+                if ($definition->name === 'carve.codeGroup') {
+                    $definitions[$index] = CodeGroupMode::apply($definition, $mode);
+                }
+            }
+        }
+        $definitions = $this->configuredDefinitions(array_values($definitions));
+        $renderers = [];
+        foreach ($definitions as $extension) {
+            if (($extension->name === 'carve.toc' || $extension->name === 'carve.tocPlacement') && $extension->renderer === null) {
+                $renderers[$extension->name] = new StandardRenderer();
+            }
+        }
+        foreach ($this->config->renderers as $name => $renderer) {
+            if (($name === 'carve.tabs' || $name === 'carve.codeGroup') && is_array($renderer)) {
+                continue;
+            }
+            if (is_array($renderer)) {
+                throw new InvalidArgumentException('Unsupported renderer options for ' . $name . '. Configure its typed extension bundle.');
+            }
+            if ($renderer === 'standard') {
+                $renderers[$name] = new StandardRenderer();
+            } elseif ($renderer instanceof Closure) {
+                continue;
+            } else {
+                throw new InvalidArgumentException('Unsupported renderer for ' . $name . '. Configure its typed extension bundle.');
             }
         }
 
-        return $options;
+        return new Options(
+            profile: RenderProfile::from($profile instanceof CarveProfile ? $profile->value : ($profile ?? $this->config->profileName())),
+            smartTypography: $this->config->smartTypography,
+            softBreak: SoftBreak::from($this->config->softBreakMode),
+            sourceLines: $this->config->sourceLines,
+            headingIds: HeadingIds::from($this->config->headingIds),
+            mode: RenderMode::from($this->config->mode),
+            sections: $this->config->sections,
+            rawHtml: $this->config->rawHtml,
+            extensions: $definitions,
+            includes: $includes,
+            urlPolicy: $this->urlPolicy(),
+            codeBlockRenderer: $codeBlockRenderer,
+            headingShift: $headingShift,
+            renderers: new Renderers($renderers),
+            strictLosses: $strictLosses,
+        );
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Extension\ExtensionDefinition>
+     */
+    private function configuredDefinitions(array $definitions): array
+    {
+        foreach (['carve.tabs'] as $name) {
+            $options = $this->config->renderers[$name] ?? null;
+            if (!is_array($options)) {
+                continue;
+            }
+            if (!isset($options['standard']['mode']) || count($options['standard']) !== 1) {
+                throw new InvalidArgumentException('Unsupported renderer options for ' . $name . '.');
+            }
+            $mode = TabsMode::from($options['standard']['mode']);
+            $replacement = [];
+            $bundle = Tabs::bundle($mode);
+            foreach ($bundle->definitions() as $definition) {
+                $replacement[$definition->name] = $definition;
+            }
+            foreach ($definitions as $index => $definition) {
+                $modeDefinition = $replacement[$definition->name] ?? null;
+                if ($modeDefinition?->renderer !== null) {
+                    $definitions[$index] = $definition->withRenderer($modeDefinition->renderer);
+                }
+            }
+        }
+        foreach ($definitions as $index => $definition) {
+            $renderer = $this->configuredRenderer($definition->name);
+            if ($renderer instanceof Closure) {
+                $definitions[$index] = self::withCustomRenderer($definition, $renderer);
+            }
+        }
+
+        return $definitions;
+    }
+
+    private function configuredRenderer(string $name): ?Closure
+    {
+        if (array_key_exists($name, $this->config->renderers)) {
+            $exact = $this->config->renderers[$name];
+
+            return $exact instanceof Closure ? $exact : null;
+        }
+        foreach ($this->config->renderers as $row => $renderer) {
+            if ($renderer instanceof Closure && str_starts_with($name, $row . '.')) {
+                return $renderer;
+            }
+        }
+
+        return null;
+    }
+
+    private static function withCustomRenderer(ExtensionDefinition $definition, Closure $renderer): ExtensionDefinition
+    {
+        $output = static function (TypedNode $node, RenderHost $host) use ($renderer): OutputNode {
+            $rendered = $renderer($node, $host);
+            if ($rendered instanceof OutputNode) {
+                return $rendered;
+            }
+            if (is_string($rendered)) {
+                return new Raw($rendered);
+            }
+
+            throw new InvalidArgumentException('A configured Carve renderer must return HTML or structured output.');
+        };
+
+        return new ExtensionDefinition(
+            $definition->name,
+            $definition->version,
+            $definition->slots,
+            $definition->matcher,
+            $definition->parent,
+            $definition->transform,
+            $output,
+            $output,
+            $definition->semanticKeys,
+            $definition->quotes,
+            $definition->documentTransform,
+            $definition->exporters,
+            $definition->apostrophe,
+            trustedRaw: true,
+        );
+    }
+
+    private function urlPolicy(): UrlPolicy
+    {
+        foreach (array_keys($this->config->urlPolicy) as $key) {
+            if ($key !== 'allow' && $key !== 'deny') {
+                throw new InvalidArgumentException('Unknown URL policy option ' . $key . '.');
+            }
+        }
+
+        return new UrlPolicy(
+            allow: $this->urlSchemes('allow'),
+            deny: $this->urlSchemes('deny'),
+        );
+    }
+
+    /**
+     * @throws \InvalidArgumentException
+     *
+     * @return list<string>|null
+     */
+    private function urlSchemes(string $key): ?array
+    {
+        $schemes = $this->config->urlPolicy[$key] ?? null;
+        if ($schemes === null) {
+            return null;
+        }
+        if (!is_array($schemes) || !array_is_list($schemes)) {
+            throw new InvalidArgumentException('URL policy ' . $key . ' must be a list of schemes.');
+        }
+        foreach ($schemes as $scheme) {
+            if (!is_string($scheme)) {
+                throw new InvalidArgumentException('URL policy ' . $key . ' must contain only scheme names.');
+            }
+        }
+
+        return $schemes;
     }
 
     /**
@@ -440,11 +605,11 @@ final class CarveRenderer
             {
             }
 
-            public function resolve(array $request): array
+            public function resolve(IncludeRequest $request): IncludeResponse
             {
                 $result = $this->resolver->resolve($request);
-                if (is_string($result['id'] ?? null) && is_string($result['text'] ?? null)) {
-                    ($this->capture)($result['id'], $result['text']);
+                if ($result->id !== null && $result->text !== null) {
+                    ($this->capture)($result->id, $result->text);
                 }
 
                 return $result;
@@ -462,9 +627,9 @@ final class CarveRenderer
     private function lintFindings(array $diagnostics, string $source, array $sources = []): array
     {
         return array_values(array_map(function (Diagnostic $d) use ($source, $sources): LintFinding {
-            $position = $this->position($d->file === null ? $source : ($sources[$d->file] ?? $source), $d->startOffset);
+            $position = $this->position($d->file === null ? $source : ($sources[$d->file] ?? $source), $d->range === null ? -1 : $d->range->startOffset);
 
-            return new LintFinding($d->code, $d->message, $d->file, $position[0], $position[1], $d);
+            return new LintFinding($d->code->value, $d->message, $d->file, $position[0], $position[1], $d);
         }, $diagnostics));
     }
 
@@ -479,20 +644,20 @@ final class CarveRenderer
     {
         [$line, $column] = $this->position(
             $diagnostic->file === null ? $source : ($sources[$diagnostic->file] ?? $source),
-            $diagnostic->startOffset,
+            $diagnostic->range === null ? -1 : $diagnostic->range->startOffset,
         );
         $nodeType = null;
-        if ($diagnostic->code === 'destination-denied') {
+        if ($diagnostic->code->value === 'destination-denied') {
             $nodeType = 'inline';
         } elseif (
-            $diagnostic->code === 'profile-construct-degraded'
+            $diagnostic->code->value === 'profile-construct-degraded'
             && preg_match('/: ([a-z_]+)\.$/', $diagnostic->message, $match) === 1
         ) {
             $nodeType = $match[1];
         }
 
-        return $diagnostic->toArray() + [
-            'category' => str_starts_with($diagnostic->code, 'include-') ? 'include' : 'reference',
+        return $diagnostic->jsonSerialize() + [
+            'category' => str_starts_with($diagnostic->code->value, 'include-') ? 'include' : 'reference',
             'line' => $line,
             'column' => $column,
             'nodeType' => $nodeType,

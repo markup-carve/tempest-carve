@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Fixtures;
 
+use MarkupCarve\Carve\Include\IncludeFailure;
+use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Tempest\IncludeCacheKeyProvider;
 
 final class DatabaseIncludeResolver implements IncludeResolver, IncludeCacheKeyProvider
@@ -21,18 +24,18 @@ final class DatabaseIncludeResolver implements IncludeResolver, IncludeCacheKeyP
     ) {
     }
 
-    public function resolve(array $request): array
+    public function resolve(IncludeRequest $request): IncludeResponse
     {
         if ($this->changeVersionOnResolve) {
             $this->version = '2';
         }
 
-        $path = $request['path'];
+        $path = $request->path;
         if (!isset($this->documents[$path])) {
-            return ['error' => 'not_found'];
+            return new IncludeResponse(failure: IncludeFailure::NotFound);
         }
 
-        return ['text' => $this->documents[$path], 'id' => 'db:' . $path];
+        return new IncludeResponse(text: $this->documents[$path], id: 'db:' . $path);
     }
 
     public function includeCacheKey(array $dependencies): string
