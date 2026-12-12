@@ -7,6 +7,7 @@ namespace MarkupCarve\Tempest;
 use Closure;
 use Composer\InstalledVersions;
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
@@ -16,6 +17,11 @@ use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Raw;
+use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Include\IncludeDependency;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
@@ -405,6 +411,7 @@ final class CarveRenderer
             }
         }
         [$definitions] = self::orderedExtensions($this->htmlExtensions());
+        $definitions = $this->configuredDefinitions(array_values($definitions));
         $renderers = [];
         foreach ($definitions as $extension) {
             if (($extension->name === 'carve.toc' || $extension->name === 'carve.tocPlacement') && $extension->renderer === null) {
@@ -412,10 +419,13 @@ final class CarveRenderer
             }
         }
         foreach ($this->config->renderers as $name => $renderer) {
-            if ($renderer === 'standard') {
+            if ($name === 'carve.tabs' && is_array($renderer)) {
+                continue;
+            }
+            if ($renderer === 'standard' || is_array($renderer)) {
                 $renderers[$name] = new StandardRenderer();
             } elseif ($renderer instanceof Closure) {
-                $renderers[$name] = $renderer;
+                continue;
             } else {
                 throw new InvalidArgumentException('Unsupported renderer for ' . $name . '. Configure its typed extension bundle.');
             }
@@ -430,13 +440,73 @@ final class CarveRenderer
             mode: RenderMode::from($this->config->mode),
             sections: $this->config->sections,
             rawHtml: $this->config->rawHtml,
-            extensions: array_values($definitions),
+            extensions: $definitions,
             includes: $includes,
             urlPolicy: $this->urlPolicy(),
             codeBlockRenderer: $codeBlockRenderer,
             headingShift: $headingShift,
             renderers: new Renderers($renderers),
             strictLosses: $strictLosses,
+        );
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
+     *
+     * @return list<\MarkupCarve\Carve\Extension\ExtensionDefinition>
+     */
+    private function configuredDefinitions(array $definitions): array
+    {
+        $tabs = $this->config->renderers['carve.tabs'] ?? null;
+        if (is_array($tabs) && array_key_exists('mode', $tabs['standard'])) {
+            $mode = TabsMode::from($tabs['standard']['mode']);
+            $replacement = [];
+            foreach (Tabs::bundle($mode)->definitions() as $definition) {
+                $replacement[$definition->name] = $definition;
+            }
+            foreach ($definitions as $index => $definition) {
+                $definitions[$index] = $replacement[$definition->name] ?? $definition;
+            }
+        }
+        foreach ($definitions as $index => $definition) {
+            $renderer = $this->config->renderers[$definition->name] ?? null;
+            if ($renderer instanceof Closure) {
+                $definitions[$index] = self::withCustomRenderer($definition, $renderer);
+            }
+        }
+
+        return $definitions;
+    }
+
+    private static function withCustomRenderer(ExtensionDefinition $definition, Closure $renderer): ExtensionDefinition
+    {
+        $output = static function (TypedNode $node, RenderHost $host) use ($renderer): OutputNode {
+            $rendered = $renderer($node, $host);
+            if ($rendered instanceof OutputNode) {
+                return $rendered;
+            }
+            if (is_string($rendered)) {
+                return new Raw($rendered);
+            }
+
+            throw new InvalidArgumentException('A configured Carve renderer must return HTML or structured output.');
+        };
+
+        return new ExtensionDefinition(
+            $definition->name,
+            $definition->version,
+            $definition->slots,
+            $definition->matcher,
+            $definition->parent,
+            $definition->transform,
+            $output,
+            $definition->buildTimeRenderer,
+            $definition->semanticKeys,
+            $definition->quotes,
+            $definition->documentTransform,
+            $definition->exporters,
+            $definition->apostrophe,
+            trustedRaw: true,
         );
     }
 
