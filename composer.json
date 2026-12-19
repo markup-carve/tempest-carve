@@ -74,7 +74,7 @@
         "policy": {
             "advisories": {
                 "ignore-id": {
-                    "PKSA-255c-td5d-vgjc": "nette/php-generator comes only through the dev requirement tempest/framework, which pins 4.2.3; no code generated from untrusted input."
+                    "PKSA-255c-td5d-vgjc": "tempest/generation (through tempest/console and tempest/framework) pins nette/php-generator 4.2.3 and no release moves it yet; this package generates no code from untrusted input."
                 }
             }
         },
