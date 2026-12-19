@@ -71,7 +71,8 @@ final class TempestHighlightExtension implements ExtensionProvider
                     $attrs = $host->attributes($node, AttributeMode::Block);
                     $title = $fence instanceof CodeBlock ? $fence->title : null;
                     if ($title !== null && self::attribute($node->attrs?->keyValues, 'title') === null) {
-                        $attrs[] = new Attribute('title', $host->plainText($title));
+                        // The engine writes a fence title before the authored attributes.
+                        array_unshift($attrs, new Attribute('title', $host->plainText($title)));
                     }
 
                     return new Element('pre', $attrs, [new Element('code', [new Attribute('class', 'language-' . $language)], [new Raw($this->highlighter()->parse($code, $language))])]);
