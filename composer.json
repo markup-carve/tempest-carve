@@ -25,7 +25,6 @@
         "league/commonmark": "^2.10.10",
         "markup-carve/carve-php": "^0.2.3",
         "tempest/cache": "^3.19",
-        "tempest/console": "^3.19",
         "tempest/mapper": "^3.19",
         "tempest/validation": "^3.19",
         "tempest/view": "^3.19"
@@ -36,11 +35,13 @@
         "phpstan/phpstan": "^2.2",
         "phpunit/phpunit": "^12.5",
         "symfony/cache": "^7.3 || ^8.0",
+        "tempest/console": "^3.19",
         "tempest/framework": "^3.19"
     },
     "suggest": {
         "markup-carve/tempest-highlight-carve": "Highlights Carve fences when the tempest_highlight extension is enabled.",
         "phpunit/phpunit": "Required to use the optional CarveAssertions testing trait.",
+        "tempest/console": "Required for the carve:render, carve:lint, carve:fmt and carve:convert console commands.",
         "tempest/highlight": "Required by the tempest_highlight extension that highlights fenced code."
     },
     "autoload": {
@@ -74,7 +75,7 @@
         "policy": {
             "advisories": {
                 "ignore-id": {
-                    "PKSA-255c-td5d-vgjc": "tempest/generation (through tempest/console and tempest/framework) pins nette/php-generator 4.2.3 and no release moves it yet; this package generates no code from untrusted input."
+                    "PKSA-255c-td5d-vgjc": "tempest/generation (through the dev requirements tempest/console and tempest/framework) pins nette/php-generator 4.2.3 and no release moves it yet; this package generates no code from untrusted input."
                 }
             }
         },

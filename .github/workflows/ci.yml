@@ -72,3 +72,28 @@ jobs:
 
       - name: Run PHPStan
         run: composer stan
+
+  consumer-install:
+    name: Consumer install
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: package
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      # A fresh root with Composer's default advisory blocking; this repo's own ignore-id does not apply there.
+      - name: Require the package from a fresh root
+        run: |
+          mkdir consumer
+          cd consumer
+          echo '{"repositories":[{"type":"path","url":"../package","options":{"symlink":false,"versions":{"markup-carve/tempest-carve":"0.2.99"}}}],"minimum-stability":"stable"}' > composer.json
+          composer require markup-carve/tempest-carve:^0.2 --no-interaction --no-progress
+          php -r 'require "vendor/autoload.php"; echo (new MarkupCarve\Tempest\CarveRenderer())->renderHtml("= Ok\n");'

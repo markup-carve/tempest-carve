@@ -86,6 +86,9 @@ $fromHtml = $carve->fromHtml($html);
 
 ## Console commands
 
+The commands need `tempest/console`. `tempest/framework` includes it; a project
+that installs Tempest components one by one adds `composer require tempest/console`.
+
 | Command | Does |
 | --- | --- |
 | `carve:render <path> [--format=html\|text\|markdown\|ansi] [--renderer=name] [--output=file]` | Renders a file |

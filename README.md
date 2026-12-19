@@ -25,6 +25,14 @@ php tempest discovery:generate --no-interaction
 
 This release uses Carve 0.2 through carve-php 0.2. The renderer supports named configurations, profiles, diagnostics, includes, caching, lint, formatting, HTML import, validation, and a model property type. Markdown, text, and ANSI service methods use Carve's built-in writers. Markdown import uses the engine importer.
 
+The `carve:*` console commands need `tempest/console`, which
+`tempest/framework` already includes. The package does not require it, so it
+installs under Composer's default advisory blocking. Tempest 3.19 to 3.21 pin
+`nette/php-generator` versions covered by advisory `PKSA-255c-td5d-vgjc`
+through `tempest/framework`, `tempest/console` and `tempest/http`, so an
+application that requires one of them adds that id to its own
+`config.policy.advisories.ignore-id` until Tempest moves the pin.
+
 Tempest discovers the component and its `CarveRenderer` initializer from the
 package. See [Usage](docs/usage.md), [Configuration](docs/configuration.md),
 [Design](docs/design.md), and [Security](docs/security.md) for details.
