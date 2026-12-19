@@ -58,6 +58,25 @@ new CarveConfig(extensions: [Name::Tabs, ['type' => Name::ExternalLinks, 'intern
 
 `renderers` maps extension names to `'standard'`, a `Closure`, or a supported `['standard' => [option => value]]` map. The adapter registers the standard renderer for `table_of_contents` and `toc_placement` when configured. An entry in `renderers` for the same extension takes precedence.
 
+## Lint rules
+
+`lintRules` turns individual lint rules on or off for `lint()`, `lintIncluded()` and `carve:lint`. Since carve-php 0.2.3 the eight style rules are off by default: `block-opener-overindented`, `fence-closer-indented`, `figure-group-single-panel`, `heading-marker-mixed`, `list-item-block-overindented`, `plus-attach`, `slash-emphasis-across-lines`, and `table-column-arity`. Map a rule id to `RuleState::On` to enable it, or a default rule to `RuleState::Off` to silence it:
+
+```php
+use MarkupCarve\Carve\Option\RuleState;
+use MarkupCarve\Tempest\CarveConfig;
+
+return new CarveConfig(
+    lintRules: [
+        'heading-marker-mixed' => RuleState::On,
+        'fence-closer-indented' => RuleState::On,
+        'markdown-strong-double-star' => RuleState::Off,
+    ],
+);
+```
+
+A Carve `Rules` object built from `RuleSetting` values with `LintRule` cases is accepted as well. An unknown rule id fails at startup. Rules not listed keep their engine default.
+
 ## Cache and includes
 
 Caching is off by default. A cache key covers source, target, profile, rendering policy, extensions, writers, renderers, and `cacheKeySalt`. A custom extension, writer, or renderer with nonserializable state requires an explicit salt. Change the salt when its behavior changes.

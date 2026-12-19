@@ -82,7 +82,7 @@ $canonical = $carve->format($source, alignTables: true);
 $fromHtml = $carve->fromHtml($html);
 ```
 
-Each lint finding has `rule`, `message`, `file`, `line`, `column`, and the underlying Carve `diagnostic`. HTML import uses Carve's importer. `fromMarkdown()` imports GitHub Flavored Markdown, as in 0.1: tables, task lists and strikethrough convert.
+`CarveConfig::$lintRules` turns rules on or off (see [Configuration](configuration.md#lint-rules)). Each lint finding has `rule`, `message`, `file`, `line`, `column`, and the underlying Carve `diagnostic`. HTML import uses Carve's importer. `fromMarkdown()` imports GitHub Flavored Markdown, as in 0.1: tables, task lists and strikethrough convert.
 
 ## Console commands
 
@@ -116,6 +116,16 @@ It fails on invalid input, on markup the profile does not allow, on parse
 diagnostics with `strict: true`, and on lint findings with `lint: true`. `null`
 and the empty string pass. `message` takes a template where `{error}` is
 replaced with the reason.
+
+`lintRules` selects the lint rules that `lint: true` checks, in the same form as
+`CarveConfig::$lintRules`:
+
+```php
+use MarkupCarve\Carve\Option\RuleState;
+
+#[ValidCarve(lint: true, lintRules: ['heading-marker-mixed' => RuleState::On])]
+public string $body;
+```
 
 ## Model properties
 

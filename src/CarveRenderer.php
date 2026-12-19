@@ -96,6 +96,8 @@ final class CarveRenderer
             $this->writers->register($writer);
         }
         $this->configurationFingerprint = $this->configurationFingerprint();
+        // Unknown lint rule ids fail at startup, like unknown extension names.
+        new Options(rules: $config->lintRules);
     }
 
     /**
@@ -245,10 +247,7 @@ final class CarveRenderer
      */
     public function lint(string $source): array
     {
-        return $this->lintFindings(Carve::lint($source, new Options(
-            extensions: $this->extensions,
-            headingIds: HeadingIds::from($this->config->headingIds),
-        )), $source);
+        return $this->lintFindings(Carve::lint($source, $this->lintOptions()), $source);
     }
 
     /**
@@ -268,12 +267,19 @@ final class CarveRenderer
         $resolver ??= $this->includeResolver
             ?? throw new InvalidArgumentException('No Carve include resolver is configured.');
         $includeSources = [];
-        $options = new Options(
-            extensions: $this->extensions,
-            includes: new Includes($this->capturingResolver($resolver, $includeSources), $sourcePath),
-        );
+        $options = $this->lintOptions(includes: new Includes($this->capturingResolver($resolver, $includeSources), $sourcePath));
 
         return $this->lintFindings(Carve::lint($source, $options), $source, $includeSources);
+    }
+
+    private function lintOptions(?Includes $includes = null): Options
+    {
+        return new Options(
+            extensions: $this->extensions,
+            headingIds: HeadingIds::from($this->config->headingIds),
+            includes: $includes ?? OptionDefault::Unset,
+            rules: $this->config->lintRules,
+        );
     }
 
     public function format(string $source, bool $alignTables = false): string

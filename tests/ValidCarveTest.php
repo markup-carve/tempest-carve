@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Tempest\CarveProfile;
 use MarkupCarve\Tempest\CarveRenderer;
 use MarkupCarve\Tempest\Mapper\CarveCaster;
@@ -72,6 +73,14 @@ final class ValidCarveTest extends TestCase
         self::assertFalse($rule->isValid("**bold**\n"));
         // C2-W-103 uses the 0.2 lint catalog message.
         self::assertStringContainsString('literal text in Carve', $rule->getErrorMessage());
+    }
+
+    #[Test]
+    public function testLintRulesSelectWhichFindingsFail(): void
+    {
+        self::assertTrue((new ValidCarve(lint: true))->isValid("# A\n\n= B\n"));
+        self::assertFalse((new ValidCarve(lint: true, lintRules: ['heading-marker-mixed' => RuleState::On]))->isValid("# A\n\n= B\n"));
+        self::assertTrue((new ValidCarve(lint: true, lintRules: ['markdown-strong-double-star' => RuleState::Off]))->isValid("**bold**\n"));
     }
 
     #[Test]

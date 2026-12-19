@@ -6,8 +6,13 @@ namespace Tests;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Option\LintRule;
+use MarkupCarve\Carve\Option\Rules;
+use MarkupCarve\Carve\Option\RuleSetting;
+use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveRenderer;
@@ -22,6 +27,46 @@ use Tempest\Cache\GenericCache;
 
 final class CarveToolingTest extends TestCase
 {
+    #[Test]
+    public function testLintRulesTurnOptInStyleRulesOn(): void
+    {
+        $source = "# A\n\n= B\n";
+        // carve-php 0.2.3 makes style rules opt-in (#7530).
+        self::assertSame([], CarveRenderer::safe()->lint($source));
+
+        $renderer = CarveRenderer::safe(new CarveConfig(lintRules: ['heading-marker-mixed' => RuleState::On]));
+        self::assertSame(['heading-marker-mixed'], self::rules($renderer->lint($source)));
+
+        $typed = CarveRenderer::safe(new CarveConfig(lintRules: new Rules([new RuleSetting(LintRule::FenceCloserIndented, RuleState::On)])));
+        self::assertSame(['fence-closer-indented'], self::rules($typed->lint("```\ncode\n  ```\n")));
+    }
+
+    #[Test]
+    public function testLintRulesTurnDefaultRulesOff(): void
+    {
+        $renderer = CarveRenderer::safe(new CarveConfig(lintRules: ['markdown-strong-double-star' => RuleState::Off]));
+
+        self::assertSame([], $renderer->lint("**bold**\n"));
+    }
+
+    #[Test]
+    public function testLintRulesApplyToIncludedLint(): void
+    {
+        $root = __DIR__ . '/Fixtures/includes';
+        $renderer = CarveRenderer::safe(new CarveConfig(lintRules: ['heading-marker-mixed' => RuleState::On]));
+
+        $findings = $renderer->lintIncluded("# A\n\n= B\n", $root . '/main.crv', FileResolver::forRoot($root));
+        self::assertSame(['heading-marker-mixed'], self::rules($findings));
+    }
+
+    #[Test]
+    public function testUnknownLintRuleFailsAtStartup(): void
+    {
+        $this->expectException(CarveOptionError::class);
+
+        CarveRenderer::safe(new CarveConfig(lintRules: ['no-such-rule' => RuleState::On]));
+    }
+
     #[Test]
     public function testLintReportsTheRulesOfTheDocumentLinter(): void
     {
