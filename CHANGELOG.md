@@ -18,6 +18,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - New `lintRules` setting on `CarveConfig` and `ValidCarve` turns lint rules on or off. carve-php 0.2.3 makes its eight style rules opt-in; list one with `RuleState::On` to check it again (#53).
 - Require carve-php 0.2.3 (#53).
+- The security policy now comes from the markup-carve organization (#52).
 
 ## [0.2.1] - 2026-12-12
 
