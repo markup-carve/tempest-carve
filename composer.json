@@ -71,6 +71,13 @@
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": true
         },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-255c-td5d-vgjc": "nette/php-generator comes only through the dev requirement tempest/framework, which pins 4.2.3; no code generated from untrusted input."
+                }
+            }
+        },
         "sort-packages": true
     },
     "repositories": [
