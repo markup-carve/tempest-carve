@@ -7,6 +7,18 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-19
+
+### Fixes
+
+- `TempestHighlightExtension` used directly as a Carve extension writes a fence title before the authored attributes, as carve-php and `CarveRenderer` do (#55).
+- `lintIncluded()` applies the configured `headingIds`, like `lint()` (#53).
+
+### Improvements
+
+- New `lintRules` setting on `CarveConfig` and `ValidCarve` turns lint rules on or off. carve-php 0.2.3 makes its eight style rules opt-in; list one with `RuleState::On` to check it again (#53).
+- Require carve-php 0.2.3 (#53).
+
 ## [0.2.1] - 2026-12-12
 
 ### Fixes
