@@ -330,6 +330,17 @@ final class CarveToolingTest extends TestCase
         self::assertStringContainsString('<span class="hl-variable">$a</span>', $html);
     }
 
+    #[Test]
+    public function testDirectHighlightProviderPutsTheFenceTitleFirst(): void
+    {
+        $source = "{#x .a data-k=v}\n```php \"My title\"\necho 1;\n```\n";
+        $html = Carve::render($source, new Options(extensions: [new TempestHighlightExtension()]));
+
+        // The engine and the renderer hook write the title before the authored attributes.
+        self::assertStringStartsWith('<pre title="My title" id="x" class="a" data-k="v"><code class="language-php">', $html);
+        self::assertStringStartsWith('<pre title="My title" id="x" class="a" data-k="v">', Carve::render($source));
+    }
+
     /**
      * @param list<\MarkupCarve\Tempest\LintFinding> $warnings
      *
