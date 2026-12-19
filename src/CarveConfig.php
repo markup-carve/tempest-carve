@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Tempest;
 
+use MarkupCarve\Carve\Option\Rules;
 use Tempest\DateTime\Duration;
 
 final readonly class CarveConfig
@@ -27,6 +28,7 @@ final readonly class CarveConfig
      * @param array<string, self> $namedRenderers
      * @param class-string<\MarkupCarve\Carve\Include\IncludeResolver>|null $includeResolver
      * @param array<string, 'standard'|\Closure|array{standard: array<string, string>}> $renderers
+     * @param \MarkupCarve\Carve\Option\Rules|array<string, \MarkupCarve\Carve\Option\RuleState> $lintRules
      */
     public function __construct(
         public CarveProfile|string $profile = CarveProfile::Full,
@@ -47,6 +49,7 @@ final readonly class CarveConfig
         public ?string $includeResolver = null,
         public string $softBreakMode = 'newline',
         public array $renderers = [],
+        public Rules|array $lintRules = [],
     ) {
     }
 

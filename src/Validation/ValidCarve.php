@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\Rules;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Tempest\CarveProfile;
 use Tempest\Validation\HasErrorMessage;
@@ -20,12 +21,23 @@ final class ValidCarve implements Rule, HasErrorMessage
 {
     private string $error = '';
 
+    /**
+     * @param \MarkupCarve\Tempest\CarveProfile|null $profile
+     * @param bool $strict
+     * @param bool $lint
+     * @param int|null $maxLength
+     * @param string|null $message
+     * @param \MarkupCarve\Carve\Option\Rules|array<string, \MarkupCarve\Carve\Option\RuleState> $lintRules
+     *
+     * @throws \InvalidArgumentException
+     */
     public function __construct(
         private readonly ?CarveProfile $profile = null,
         private readonly bool $strict = false,
         private readonly bool $lint = false,
         private readonly ?int $maxLength = null,
         private readonly ?string $message = null,
+        private readonly Rules|array $lintRules = [],
     ) {
         if ($maxLength !== null && $maxLength < 0) {
             throw new InvalidArgumentException('Carve maximum length must not be negative.');
@@ -58,7 +70,7 @@ final class ValidCarve implements Rule, HasErrorMessage
             }
         }
         if ($this->lint) {
-            $findings = Carve::lint($value);
+            $findings = Carve::lint($value, new Options(rules: $this->lintRules));
             if ($findings !== []) {
                 return $this->fail($findings[0]->message);
             }
