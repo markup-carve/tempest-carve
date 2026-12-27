@@ -14,6 +14,7 @@ use MarkupCarve\Tempest\CarveRenderer;
 use MarkupCarve\Tempest\EngineExtensionFactory;
 use MarkupCarve\Tempest\ExtensionFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class EngineConfigTest extends TestCase
@@ -91,6 +92,27 @@ final class EngineConfigTest extends TestCase
         $config = new CarveConfig(renderers: ['carve.toc' => static fn (): string => '<nav class="custom">Custom</nav>']);
 
         self::assertStringContainsString('<nav class="custom">Custom</nav>', CarveRenderer::safe($config, extensions: [$extension])->render("= A\n\n== B\n"));
+    }
+
+    /**
+     * @param array<string, mixed>|string $entry
+     * @param string $language
+     */
+    #[TestWith(['mermaid', 'mermaid'])]
+    #[TestWith([['type' => 'fenced_render', 'language' => 'custom'], 'custom'])]
+    #[TestWith([['type' => 'plantuml', 'language' => 'puml'], 'puml'])]
+    public function testDiagramFenceKeepsItsAttributesAndTitle(array|string $entry, string $language): void
+    {
+        $renderer = CarveRenderer::safe(extensions: [(new ExtensionFactory())->create($entry)]);
+        $fence = "```$language \"A & B\"\na -> b\n```\n";
+
+        self::assertSame(
+            '<pre id="diagram" class="' . $language . " test\" title=\"A &amp; B\">a -&gt; b\n</pre>\n<p><a href=\"#diagram\">see</a></p>",
+            $renderer->render("{#diagram .test onclick=\"a()\"}\n$fence\n[see](#diagram)"),
+        );
+        self::assertStringContainsString(' title="own">', $renderer->render("{title=\"own\"}\n$fence"));
+        self::assertMatchesRegularExpression('/^<pre class="[a-z]+" title="own">/i', $renderer->render("{Title=\"own\"}\n$fence"));
+        self::assertSame("<pre class=\"$language\">a\n</pre>", $renderer->render("```$language\na\n```"));
     }
 
     public function testUnknownOptionIsRejected(): void

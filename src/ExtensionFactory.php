@@ -10,9 +10,11 @@ use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionPayloadItem;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Extension\AttributeMode;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
@@ -109,9 +111,21 @@ final class ExtensionFactory
                     );
                 },
                 renderer: static function (TypedNode $node, RenderHost $host) use ($language): Element {
-                    $fence = $node instanceof BlockExtension ? $node->fallback[0] ?? null : null;
+                    if (!$node instanceof BlockExtension) {
+                        return new Element('pre', [new Attribute('class', $language)], []);
+                    }
+                    $fence = $node->fallback[0] ?? null;
+                    $authored = $node->attrs;
+                    $attrs = $host->attributes(
+                        $node->withAttrs(new Attributes($authored?->id, [$language, ...$authored->classes ?? []], $authored?->keyValues)),
+                        AttributeMode::Block,
+                    );
+                    $title = $node->source?->title;
+                    if ($title !== null && !in_array('title', array_map(static fn (Attribute $attr): string => strtolower($attr->name), $attrs), true)) {
+                        $attrs[] = new Attribute('title', $title);
+                    }
 
-                    return new Element('pre', [new Attribute('class', $language)], [new Text($fence instanceof CodeBlock ? $fence->value : '')]);
+                    return new Element('pre', $attrs, [new Text($fence instanceof CodeBlock ? $fence->value : '')]);
                 },
             );
         }
