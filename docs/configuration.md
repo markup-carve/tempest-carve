@@ -44,7 +44,7 @@ $html = $carve->render($source, CarveProfile::Comment);
 
 A `CarveRenderer` created without the container reads `extensions` from its `CarveConfig` too, unless its own `$extensions` argument is given. Class names need the container, so they are refused there; pass the extension object instead.
 
-A diagram fence keeps its id, classes, other attributes and title on the rendered element.
+A diagram fence keeps its id, classes, other attributes and title on the rendered element. With `mermaid`, `fenced_render`, or `plantuml` with a `language`, the element also gets `role="img"` and an `aria-label` with the fence language, so a screen reader announces the diagram instead of reading its source. Write a better name on the fence with `{aria-label="Login flow"}` or `{aria-labelledby="some-id"}`. A `role` you set is kept too.
 
 Every engine name also exists as a `MarkupCarve\Carve\Extension\Name` case. Use it in place of the string, alone or as the `type` of an option array:
 

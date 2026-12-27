@@ -110,12 +110,24 @@ final class EngineConfigTest extends TestCase
         $fence = "```$language \"A & B\"\na -> b\n```\n";
 
         self::assertSame(
-            '<pre id="diagram" class="' . $language . " test\" title=\"A &amp; B\">a -&gt; b\n</pre>\n<p><a href=\"#diagram\">see</a></p>",
+            '<pre id="diagram" class="' . $language . ' test" title="A &amp; B" role="img" aria-label="' . $language . "\">a -&gt; b\n</pre>\n<p><a href=\"#diagram\">see</a></p>",
             $renderer->render("{#diagram .test onclick=\"a()\"}\n$fence\n[see](#diagram)"),
         );
-        self::assertStringContainsString(' title="own">', $renderer->render("{title=\"own\"}\n$fence"));
-        self::assertMatchesRegularExpression('/^<pre class="[a-z]+" title="own">/i', $renderer->render("{Title=\"own\"}\n$fence"));
-        self::assertSame("<pre class=\"$language\">a\n</pre>", $renderer->render("```$language\na\n```"));
+        self::assertStringContainsString(' title="own" role="img" aria-label="' . $language . '">', $renderer->render("{title=\"own\"}\n$fence"));
+        self::assertMatchesRegularExpression('/^<pre class="[a-z]+" title="own" role="img" aria-label="[a-z]+">/i', $renderer->render("{Title=\"own\"}\n$fence"));
+        self::assertSame("<pre class=\"$language\" role=\"img\" aria-label=\"$language\">a\n</pre>", $renderer->render("```$language\na\n```"));
+    }
+
+    #[TestWith(['{aria-label="Own"}', ' aria-label="Own" role="img">'])]
+    #[TestWith(['{Aria-Label="Own"}', ' Aria-Label="Own" role="img">'])]
+    #[TestWith(['{aria-labelledby="caption"}', ' aria-labelledby="caption" role="img">'])]
+    #[TestWith(['{role="figure"}', ' role="figure" aria-label="mermaid">'])]
+    #[TestWith(['{Role="figure" aria-label="Own"}', ' Role="figure" aria-label="Own">'])]
+    public function testAuthoredDiagramNameAndRoleWin(string $authored, string $expected): void
+    {
+        $renderer = CarveRenderer::safe(extensions: [(new ExtensionFactory())->create('mermaid')]);
+
+        self::assertStringStartsWith('<pre class="mermaid"' . $expected, $renderer->render("$authored\n```mermaid\na\n```"));
     }
 
     public function testDirectConstructionUsesConfiguredExtensions(): void
@@ -125,12 +137,12 @@ final class EngineConfigTest extends TestCase
 
         foreach ([$object, 'mermaid', ['type' => 'fenced_render', 'language' => 'mermaid'], Name::Mermaid] as $entry) {
             $config = new CarveConfig(extensions: [$entry]);
-            self::assertStringContainsString('<pre class="mermaid">', CarveRenderer::safe($config)->render($source));
-            self::assertStringContainsString('<pre class="mermaid">', (new CarveRenderer($config))->render($source));
+            self::assertStringContainsString('<pre class="mermaid" role="img" aria-label="mermaid">', CarveRenderer::safe($config)->render($source));
+            self::assertStringContainsString('<pre class="mermaid" role="img" aria-label="mermaid">', (new CarveRenderer($config))->render($source));
             self::assertStringContainsString('<code class="language-mermaid">', CarveRenderer::safe($config, extensions: [])->render($source));
         }
         $cached = CarveRenderer::safe(new CarveConfig(extensions: ['mermaid'], cacheEnabled: true), new GenericCache(new ArrayAdapter()));
-        self::assertStringContainsString('<pre class="mermaid">', $cached->render($source));
+        self::assertStringContainsString('<pre class="mermaid" role="img" aria-label="mermaid">', $cached->render($source));
     }
 
     public function testDirectConstructionRejectsAnExtensionClassName(): void
