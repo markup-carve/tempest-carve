@@ -42,6 +42,8 @@ $html = $carve->render($source, CarveProfile::Comment);
 
 `extensions` accepts Carve `ExtensionDefinition` and `ExtensionProvider` objects, or their container-resolvable class names. This adapter also supplies the names `tabs`, `mermaid`, `plantuml` (including `puml` fences), `fenced_render` with a `language` option, and `tempest_highlight`. The names `lowercase_heading_ids` and `ascii_heading_ids` moved to `headingIds`. The engine bundle names are available through `EngineExtensionFactory::types()`. Option arrays use a `type` and snake case factory parameter names. `wikilinks` accepts `url_template`, `url_generator`, `css_class`, and `new_window`. Unknown names and options fail at startup.
 
+A `CarveRenderer` created without the container reads `extensions` from its `CarveConfig` too, unless its own `$extensions` argument is given. Class names need the container, so they are refused there; pass the extension object instead.
+
 A diagram fence keeps its id, classes, other attributes and title on the rendered element.
 
 Every engine name also exists as a `MarkupCarve\Carve\Extension\Name` case. Use it in place of the string, alone or as the `type` of an option array:

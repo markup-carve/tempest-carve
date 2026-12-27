@@ -16,6 +16,9 @@ use MarkupCarve\Tempest\ExtensionFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Tempest\Cache\GenericCache;
+use Tests\Fixtures\NonSerializableCarveExtension;
 
 final class EngineConfigTest extends TestCase
 {
@@ -113,6 +116,29 @@ final class EngineConfigTest extends TestCase
         self::assertStringContainsString(' title="own">', $renderer->render("{title=\"own\"}\n$fence"));
         self::assertMatchesRegularExpression('/^<pre class="[a-z]+" title="own">/i', $renderer->render("{Title=\"own\"}\n$fence"));
         self::assertSame("<pre class=\"$language\">a\n</pre>", $renderer->render("```$language\na\n```"));
+    }
+
+    public function testDirectConstructionUsesConfiguredExtensions(): void
+    {
+        $source = "```mermaid\na\n```";
+        $object = (new ExtensionFactory())->create('mermaid');
+
+        foreach ([$object, 'mermaid', ['type' => 'fenced_render', 'language' => 'mermaid'], Name::Mermaid] as $entry) {
+            $config = new CarveConfig(extensions: [$entry]);
+            self::assertStringContainsString('<pre class="mermaid">', CarveRenderer::safe($config)->render($source));
+            self::assertStringContainsString('<pre class="mermaid">', (new CarveRenderer($config))->render($source));
+            self::assertStringContainsString('<code class="language-mermaid">', CarveRenderer::safe($config, extensions: [])->render($source));
+        }
+        $cached = CarveRenderer::safe(new CarveConfig(extensions: ['mermaid'], cacheEnabled: true), new GenericCache(new ArrayAdapter()));
+        self::assertStringContainsString('<pre class="mermaid">', $cached->render($source));
+    }
+
+    public function testDirectConstructionRejectsAnExtensionClassName(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('needs the Tempest container');
+
+        CarveRenderer::safe(new CarveConfig(extensions: [NonSerializableCarveExtension::class]));
     }
 
     public function testUnknownOptionIsRejected(): void

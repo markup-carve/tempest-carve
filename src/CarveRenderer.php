@@ -76,7 +76,8 @@ final class CarveRenderer
     /**
      * @param \MarkupCarve\Tempest\CarveConfig $config
      * @param \Tempest\Cache\Cache|null $cache
-     * @param iterable<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider> $extensions
+     * @param iterable<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider>|null $extensions Null
+     *   takes them from the configuration, which then must not name an extension class.
      * @param array<string, self> $namedRenderers
      * @param \MarkupCarve\Carve\Include\IncludeResolver|null $includeResolver
      * @param array<int, string> $extensionKeys
@@ -84,11 +85,14 @@ final class CarveRenderer
     public function __construct(
         private readonly CarveConfig $config = new CarveConfig(),
         private readonly ?Cache $cache = null,
-        iterable $extensions = [],
+        ?iterable $extensions = null,
         array $namedRenderers = [],
         private readonly ?IncludeResolver $includeResolver = null,
         array $extensionKeys = [],
     ) {
+        if ($extensions === null) {
+            [$extensions, $extensionKeys] = (new ExtensionFactory())->resolve($config->extensions);
+        }
         $this->extensions = array_values([...$extensions]);
         $this->namedRenderers = $namedRenderers;
         $this->extensionKeys = $extensionKeys;
@@ -104,14 +108,15 @@ final class CarveRenderer
     /**
      * @param \MarkupCarve\Tempest\CarveConfig|null $config
      * @param \Tempest\Cache\Cache|null $cache
-     * @param iterable<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider> $extensions
+     * @param iterable<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider>|null $extensions Null
+     *   takes them from the configuration, which then must not name an extension class.
      * @param array<string, self> $namedRenderers
      * @param \MarkupCarve\Carve\Include\IncludeResolver|null $includeResolver
      */
     public static function safe(
         ?CarveConfig $config = null,
         ?Cache $cache = null,
-        iterable $extensions = [],
+        ?iterable $extensions = null,
         array $namedRenderers = [],
         ?IncludeResolver $includeResolver = null,
     ): self {
