@@ -75,6 +75,17 @@ final class CarveIntegrationToolingTest extends IntegrationTestCase
     }
 
     #[Test]
+    public function testLintCommandReportsAnIncludedFileOfTheDirectoryOnce(): void
+    {
+        $root = __DIR__ . '/Fixtures/includes';
+
+        $this->console->call('carve:lint ' . $root . ' --include-root=' . $root)
+            ->assertError()
+            ->assertContains('/part.crv:1:1  markdown-strong-double-star')
+            ->assertContains('1 Carve problem(s) found.');
+    }
+
+    #[Test]
     public function testFmtCommandPrintsChecksAndAlignsTables(): void
     {
         $this->console->call('carve:fmt ' . $this->files . '/table.crv --align-tables')

@@ -62,7 +62,8 @@ $report->totalLosses;
 $report->lossesTruncated;
 ```
 
-Warnings contain source line and column information. Losses report source that
+Warnings contain source line and column information; both count from 1, and
+columns count Unicode code points. Losses report source that
 the HTML target cannot represent, and profile violations explain content that
 the selected profile removed or degraded. Loss collection is bounded to 100
 entries by default and can be changed with the third method argument.

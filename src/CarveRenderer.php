@@ -41,6 +41,7 @@ use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Output\WriterRegistry;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Tempest\Highlight\TempestHighlightExtension;
+use MarkupCarve\Tempest\Internal\DiagnosticPositions;
 use MarkupCarve\Tempest\Internal\OutputFormat;
 use Tempest\Cache\Cache;
 use Throwable;
@@ -198,11 +199,12 @@ final class CarveRenderer
             }
         }
         $renderResult ??= $render();
+        $positions = new DiagnosticPositions($source, $includeSources);
 
         return new IncludeRenderResult(
             $renderResult->html,
             array_values(array_map(
-                fn (Diagnostic $d): array => $this->diagnosticArray($d, $source, $includeSources),
+                fn (Diagnostic $d): array => $this->diagnosticArray($d, $positions),
                 [...$parsed->diagnostics, ...$renderResult->diagnostics],
             )),
             $dependencies,
@@ -218,10 +220,11 @@ final class CarveRenderer
     ): RenderReport {
         $options = $this->options($profile);
         $result = $this->renderEngine($source, $options);
+        $positions = new DiagnosticPositions($source);
         $parse = [];
         $losses = [];
         foreach ($result->diagnostics as $diagnostic) {
-            $row = $this->diagnosticArray($diagnostic, $source);
+            $row = $this->diagnosticArray($diagnostic, $positions);
             if ($diagnostic->channel === Channel::RenderLoss) {
                 $losses[] = $row;
             } else {
@@ -646,26 +649,21 @@ final class CarveRenderer
      */
     private function lintFindings(array $diagnostics, string $source, array $sources = []): array
     {
-        return array_values(array_map(function (Diagnostic $d) use ($source, $sources): LintFinding {
-            $position = $this->position($d->file === null ? $source : ($sources[$d->file] ?? $source), $d->range === null ? -1 : $d->range->startOffset);
+        $positions = new DiagnosticPositions($source, $sources);
+
+        return array_values(array_map(static function (Diagnostic $d) use ($positions): LintFinding {
+            $position = $positions->of($d);
 
             return new LintFinding($d->code->value, $d->message, $d->file, $position[0], $position[1], $d);
         }, $diagnostics));
     }
 
     /**
-     * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $diagnostic
-     * @param string $source
-     * @param array<string, string> $sources
-     *
      * @return array<string, mixed>
      */
-    private function diagnosticArray(Diagnostic $diagnostic, string $source, array $sources = []): array
+    private function diagnosticArray(Diagnostic $diagnostic, DiagnosticPositions $positions): array
     {
-        [$line, $column] = $this->position(
-            $diagnostic->file === null ? $source : ($sources[$diagnostic->file] ?? $source),
-            $diagnostic->range === null ? -1 : $diagnostic->range->startOffset,
-        );
+        [$line, $column] = $positions->of($diagnostic);
         $nodeType = null;
         if ($diagnostic->code->value === 'destination-denied') {
             $nodeType = 'inline';
@@ -682,21 +680,6 @@ final class CarveRenderer
             'column' => $column,
             'nodeType' => $nodeType,
         ];
-    }
-
-    /**
-     * @return array{int, int}
-     */
-    private function position(string $source, int $offset): array
-    {
-        if ($offset < 0) {
-            return [1, 1];
-        }
-        $prefix = substr($source, 0, $offset);
-        $line = substr_count($prefix, "\n") + 1;
-        $last = strrpos($prefix, "\n");
-
-        return [$line, $offset - ($last === false ? -1 : $last)];
     }
 
     private function cacheKey(OutputFormat $output, string $source, CarveProfile|string|null $profile): string
