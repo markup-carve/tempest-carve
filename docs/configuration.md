@@ -1,6 +1,6 @@
 # Configuration
 
-The package discovers `CarveConfig` automatically. Create `carve.config.php` in a folder that the `autoload` section of the application's `composer.json` covers, such as `app/carve.config.php`, to override it. Tempest does not look for it in a top-level `config` folder:
+The package discovers `CarveConfig` automatically. Create `carve.config.php` in a folder listed under `autoload.psr-4` in the application's `composer.json`, such as `app/carve.config.php`, to override it. A top-level `config` folder is not searched by default:
 
 ```php
 use MarkupCarve\Tempest\CarveConfig;
