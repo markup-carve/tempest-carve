@@ -10,9 +10,12 @@ use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveProfile;
 use MarkupCarve\Tempest\CarveRenderer;
+use MarkupCarve\Tempest\ExtensionFactory;
 use MarkupCarve\Tempest\IncludeOptions;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Tempest\Cache\GenericCache;
 use Tests\Fixtures\DatabaseIncludeResolver;
@@ -147,6 +150,72 @@ final class CarveRendererTest extends TestCase
         $this->expectException(CarveRenderError::class);
 
         CarveRenderer::safe()->renderWithReport('[x](javascript:alert(1))', strictLosses: true);
+    }
+
+    #[Test]
+    public function testStrictLossesRejectsAFailureOfTheOnlyRender(): void
+    {
+        $calls = 0;
+        $toc = static function () use (&$calls): string {
+            if (++$calls === 1) {
+                throw new RuntimeException('data unavailable');
+            }
+
+            return '<nav>X</nav>';
+        };
+        $renderer = CarveRenderer::safe(
+            new CarveConfig(renderers: ['carve.toc' => $toc]),
+            extensions: [(new ExtensionFactory())->create('table_of_contents')],
+        );
+
+        try {
+            $renderer->renderWithReport('= Title', strictLosses: true);
+            self::fail('A rendering failure must be rejected.');
+        } catch (CarveRenderError $error) {
+            self::assertSame('extension-renderer-failed', $error->diagnostics[0]->code->value);
+        }
+        self::assertSame(1, $calls);
+    }
+
+    #[Test]
+    #[TestWith([0, 0, true])]
+    #[TestWith([3, 3, true])]
+    #[TestWith([100, 100, true])]
+    #[TestWith([105, 105, false])]
+    #[TestWith([110, 105, false])]
+    public function testReportCountsEveryLoss(int $limit, int $retained, bool $truncated): void
+    {
+        $report = CarveRenderer::safe()->renderWithReport(
+            str_repeat("= Title\n\n", 105),
+            maxRenderLosses: $limit,
+            profile: 'comment',
+        );
+
+        self::assertCount($retained, $report->losses);
+        self::assertSame(105, $report->totalLosses);
+        self::assertSame($truncated, $report->lossesTruncated);
+        self::assertCount(105, $report->profileViolations);
+    }
+
+    #[Test]
+    public function testReportLossesExcludeSuppressedIncludeDiagnostics(): void
+    {
+        $report = CarveRenderer::safe()->renderWithReport(str_repeat("{{ missing }}\n\n", 105), maxRenderLosses: 105);
+
+        self::assertCount(100, $report->warnings);
+        self::assertCount(105, $report->losses);
+        self::assertSame(105, $report->totalLosses);
+        self::assertFalse($report->lossesTruncated);
+    }
+
+    #[Test]
+    public function testReportTakesANegativeLossLimitAsZero(): void
+    {
+        $empty = CarveRenderer::safe()->renderWithReport('', maxRenderLosses: -1);
+        self::assertSame([[], 0, false], [$empty->losses, $empty->totalLosses, $empty->lossesTruncated]);
+
+        $report = CarveRenderer::safe()->renderWithReport('[x](file:a) [y](file:b)', maxRenderLosses: -1);
+        self::assertSame([[], 2, true], [$report->losses, $report->totalLosses, $report->lossesTruncated]);
     }
 
     #[Test]
