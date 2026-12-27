@@ -218,31 +218,37 @@ final class CarveRenderer
         int $maxRenderLosses = 100,
         CarveProfile|string|null $profile = null,
     ): RenderReport {
-        $options = $this->options($profile);
+        if ($maxRenderLosses < 0) {
+            throw new InvalidArgumentException('Carve maximum render losses must not be negative.');
+        }
+        $options = $this->options($profile, strictLosses: $strictLosses, maxLosses: $strictLosses ? OptionDefault::Unset : PHP_INT_MAX);
         $result = $this->renderEngine($source, $options);
         $positions = new DiagnosticPositions($source);
         $parse = [];
+        $violations = [];
         $losses = [];
+        $totalLosses = 0;
         foreach ($result->diagnostics as $diagnostic) {
+            if ($diagnostic->channel !== Channel::RenderLoss) {
+                $parse[] = $this->diagnosticArray($diagnostic, $positions);
+
+                continue;
+            }
+            $violation = str_starts_with($diagnostic->code->value, 'profile-');
+            $retained = $totalLosses++ < $maxRenderLosses;
+            if (!$violation && !$retained) {
+                continue;
+            }
             $row = $this->diagnosticArray($diagnostic, $positions);
-            if ($diagnostic->channel === Channel::RenderLoss) {
+            if ($violation) {
+                $violations[] = $row;
+            }
+            if ($retained) {
                 $losses[] = $row;
-            } else {
-                $parse[] = $row;
             }
         }
-        if ($strictLosses && $losses !== []) {
-            $this->renderEngine($source, $this->options($profile, strictLosses: true));
-        }
 
-        return new RenderReport(
-            $result->html,
-            $parse,
-            array_values(array_filter($losses, static fn (array $row): bool => is_string($row['code'] ?? null) && str_starts_with($row['code'], 'profile-'))),
-            array_slice($losses, 0, max(0, $maxRenderLosses)),
-            count($losses),
-            count($losses) > $maxRenderLosses,
-        );
+        return new RenderReport($result->html, $parse, $violations, $losses, $totalLosses, $totalLosses > $maxRenderLosses);
     }
 
     /**
@@ -421,8 +427,12 @@ final class CarveRenderer
         return [$definitions, $transforms];
     }
 
-    private function options(CarveProfile|string|null $profile, ?Includes $includes = null, bool $strictLosses = false): Options
-    {
+    private function options(
+        CarveProfile|string|null $profile,
+        ?Includes $includes = null,
+        bool $strictLosses = false,
+        OptionDefault|int $maxLosses = OptionDefault::Unset,
+    ): Options {
         $codeBlockRenderer = null;
         $headingShift = 0;
         foreach ($this->extensions as $extension) {
@@ -485,6 +495,7 @@ final class CarveRenderer
             headingShift: $headingShift,
             renderers: new Renderers($renderers),
             strictLosses: $strictLosses,
+            maxLosses: $maxLosses,
         );
     }
 
