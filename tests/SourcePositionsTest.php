@@ -43,6 +43,30 @@ final class SourcePositionsTest extends TestCase
     }
 
     #[Test]
+    public function testCountsMalformedBytesWhateverTheSubstituteCharacter(): void
+    {
+        $substitute = mb_substitute_character();
+        mb_substitute_character('none');
+        try {
+            self::assertSame([1, 3], (new SourcePositions("\xFF **bold**"))->at(2));
+            self::assertSame('none', mb_substitute_character());
+        } finally {
+            mb_substitute_character($substitute);
+        }
+    }
+
+    #[Test]
+    public function testIndexesNoLinesWithoutALookup(): void
+    {
+        $source = str_repeat("\n", 100000);
+        $before = memory_get_usage();
+        $positions = new SourcePositions($source);
+
+        self::assertLessThan(100000, memory_get_usage() - $before);
+        self::assertSame([100001, 1], $positions->at(100000));
+    }
+
+    #[Test]
     #[TestWith(['é 😀 **bold**', 1, 5])]
     #[TestWith(["= Title\r\n\r\né 😀 **bold**", 3, 5])]
     #[TestWith(["\xEF\xBB\xBF**bold**", 1, 1])]
