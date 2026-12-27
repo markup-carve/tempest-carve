@@ -17,6 +17,27 @@ final class CarveIntegrationToolingTest extends IntegrationTestCase
 {
     private string $files = __DIR__ . '/Fixtures/files';
 
+    /**
+     * @var list<string>
+     */
+    private array $temporaryFiles = [];
+
+    protected function tearDown(): void
+    {
+        foreach ($this->temporaryFiles as $file) {
+            if (is_file($file)) {
+                unlink($file);
+            }
+        }
+
+        parent::tearDown();
+    }
+
+    private function temporaryFile(string $name, string $extension): string
+    {
+        return $this->temporaryFiles[] = sys_get_temp_dir() . '/tempest-carve-' . $name . '-' . bin2hex(random_bytes(6)) . '.' . $extension;
+    }
+
     #[Test]
     public function testRenderCommandPrintsEachFormat(): void
     {
@@ -37,7 +58,7 @@ final class CarveIntegrationToolingTest extends IntegrationTestCase
     #[Test]
     public function testRenderCommandWritesToAFile(): void
     {
-        $target = sys_get_temp_dir() . '/tempest-carve-render-' . bin2hex(random_bytes(6)) . '.html';
+        $target = $this->temporaryFile('render', 'html');
 
         $this->console->call('carve:render ' . $this->files . '/table.crv --output=' . $target)->assertSuccess();
 
@@ -104,7 +125,7 @@ final class CarveIntegrationToolingTest extends IntegrationTestCase
     #[Test]
     public function testFmtCommandRewritesFilesInPlace(): void
     {
-        $file = sys_get_temp_dir() . '/tempest-carve-fmt-' . bin2hex(random_bytes(6)) . '.crv';
+        $file = $this->temporaryFile('fmt', 'crv');
         file_put_contents($file, "# T\n\ntext  \n");
 
         $this->console->call('carve:fmt ' . $file . ' --write')->assertSuccess();
@@ -132,7 +153,7 @@ final class CarveIntegrationToolingTest extends IntegrationTestCase
     public function testCommandsUseTheConfiguredRenderer(): void
     {
         $this->container->config(new CarveConfig(extensions: [['type' => 'wikilinks', 'url_template' => '/w/{page}']]));
-        $file = sys_get_temp_dir() . '/tempest-carve-wiki-' . bin2hex(random_bytes(6)) . '.crv';
+        $file = $this->temporaryFile('wiki', 'crv');
         file_put_contents($file, ":wiki[Tiger Facts]\n");
 
         $this->console->call('carve:render ' . $file)

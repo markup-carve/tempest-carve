@@ -12,6 +12,8 @@ use MarkupCarve\Tempest\IncludeCacheKeyProvider;
 
 final class DatabaseIncludeResolver implements IncludeResolver, IncludeCacheKeyProvider
 {
+    public int $cacheKeyCalls = 0;
+
     /**
      * @param array<string, string> $documents
      * @param string $version
@@ -40,6 +42,8 @@ final class DatabaseIncludeResolver implements IncludeResolver, IncludeCacheKeyP
 
     public function includeCacheKey(array $dependencies): string
     {
+        $this->cacheKeyCalls++;
+
         return $this->version;
     }
 }
