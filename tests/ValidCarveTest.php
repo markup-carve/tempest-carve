@@ -47,6 +47,17 @@ final class ValidCarveTest extends TestCase
     }
 
     #[Test]
+    public function testFindsForbiddenMarkupBehindManyOtherLosses(): void
+    {
+        $rule = new ValidCarve(profile: CarveProfile::Comment);
+        $links = str_repeat("[x](file:notes)\n\n", 100);
+
+        self::assertTrue($rule->isValid($links));
+        self::assertFalse($rule->isValid($links . '= Title'));
+        self::assertStringContainsString('not allowed by the comment profile', $rule->getErrorMessage());
+    }
+
+    #[Test]
     public function testEnforcesTheMaximumLength(): void
     {
         $rule = new ValidCarve(maxLength: 3, message: 'Body: {error}');

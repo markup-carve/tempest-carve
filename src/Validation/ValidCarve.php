@@ -57,7 +57,11 @@ final class ValidCarve implements Rule, HasErrorMessage
         }
 
         try {
-            $result = Carve::renderWithDiagnostics($value, new Options(profile: RenderProfile::from($this->profile === null ? 'full' : $this->profile->value)));
+            $result = Carve::renderWithDiagnostics($value, new Options(
+                profile: RenderProfile::from($this->profile === null ? 'full' : $this->profile->value),
+                // The default limit can hold back the profile entry behind unrelated losses.
+                maxLosses: PHP_INT_MAX,
+            ));
         } catch (CarveException $exception) {
             return $this->fail($exception->getMessage());
         }

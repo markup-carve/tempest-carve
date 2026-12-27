@@ -52,7 +52,7 @@ final class CarveRenderer
     /**
      * @var string
      */
-    private const CACHE_SCHEMA = '3';
+    private const CACHE_SCHEMA = '4';
 
     /**
      * @var list<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider>
@@ -322,6 +322,8 @@ final class CarveRenderer
             }
 
             $writerOptions = $target === 'text' ? $options : new Options(
+                profile: $options->profile,
+                extensions: $this->extensions,
                 smartTypography: $this->config->smartTypography,
                 urlPolicy: $this->urlPolicy(),
                 headingShift: $target === 'markdown' ? $options->headingShift : OptionDefault::Unset,

@@ -5,7 +5,13 @@ declare(strict_types=1);
 namespace Tests;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveRenderError;
+use MarkupCarve\Carve\Export\ExportHost;
+use MarkupCarve\Carve\Export\ExportTarget;
+use MarkupCarve\Carve\Extension\Bundle;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveProfile;
@@ -72,6 +78,56 @@ final class CarveRendererTest extends TestCase
         self::assertSame("&lt;script&gt;alert(1)&lt;/script&gt;\n", $renderer->renderMarkdown($source));
         self::assertSame("\n", $renderer->renderPlainText($source));
         self::assertStringContainsString('[raw:html] <script>alert(1)</script>', $renderer->renderAnsi($source));
+    }
+
+    #[Test]
+    public function testAlternativeOutputsApplyTheProfile(): void
+    {
+        $configured = CarveRenderer::safe(new CarveConfig(profile: CarveProfile::Comment));
+        $overridden = CarveRenderer::safe();
+
+        self::assertSame("\\# Title\n", $configured->renderMarkdown('= Title'));
+        self::assertSame("# Title\n", $configured->renderPlainText('= Title'));
+        self::assertSame("# Title\n", $configured->renderAnsi('= Title'));
+        self::assertSame("\\# Title\n", $overridden->renderMarkdown('= Title', CarveProfile::Comment));
+        self::assertSame("# Title\n", $overridden->renderPlainText('= Title', 'comment'));
+        self::assertSame("# Title\n", $overridden->renderAnsi('= Title', 'comment'));
+        self::assertSame("# Title\n", $overridden->renderMarkdown('= Title'));
+    }
+
+    #[Test]
+    #[TestWith(['renderMarkdown'])]
+    #[TestWith(['renderPlainText'])]
+    #[TestWith(['renderAnsi'])]
+    public function testAlternativeOutputsApplyTheProfileLengthLimit(string $method): void
+    {
+        $this->expectException(CarveInputError::class);
+
+        CarveRenderer::safe()->{$method}(str_repeat('a', 100001), 'comment');
+    }
+
+    #[Test]
+    public function testAlternativeOutputsUseExtensions(): void
+    {
+        $quotes = CarveRenderer::safe(extensions: [(new ExtensionFactory())->create(['type' => 'smart_quotes', 'locale' => 'de'])]);
+
+        self::assertSame("„Hallo“\n", $quotes->renderMarkdown('"Hallo"'));
+        self::assertSame("„Hallo“\n", $quotes->renderPlainText('"Hallo"'));
+        self::assertSame("„Hallo“\n", $quotes->renderAnsi('"Hallo"'));
+
+        $exporter = static fn (Node $node, ExportHost $host): string => 'EXPORT ' . $host->target->value;
+        $mermaid = Name::Mermaid->create();
+        self::assertInstanceOf(Bundle::class, $mermaid);
+        $definition = $mermaid->definitions()[0]
+            ->withExporter(ExportTarget::Markdown, $exporter)
+            ->withExporter(ExportTarget::Plain, $exporter)
+            ->withExporter(ExportTarget::Ansi, $exporter);
+        $renderer = CarveRenderer::safe(extensions: [$definition]);
+        $source = "```mermaid\ngraph TD\n```";
+
+        self::assertStringContainsString('EXPORT markdown', $renderer->renderMarkdown($source));
+        self::assertStringContainsString('EXPORT plain', $renderer->renderPlainText($source));
+        self::assertStringContainsString('EXPORT ansi', $renderer->renderAnsi($source));
     }
 
     #[Test]
