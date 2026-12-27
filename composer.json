@@ -34,7 +34,7 @@
         "markup-carve/tempest-highlight-carve": "^0.2",
         "php-collective/code-sniffer": "^0.6.8",
         "phpstan/phpstan": "^2.2",
-        "phpunit/phpunit": "^12.5",
+        "phpunit/phpunit": "^13.0",
         "symfony/cache": "^7.3 || ^8.0",
         "tempest/framework": "^3.19"
     },
