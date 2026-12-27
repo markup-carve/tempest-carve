@@ -44,7 +44,7 @@ Register a custom writer in `CarveConfig::writers` when needed:
 return new CarveConfig(writers: [new App\Carve\TextWriter()]);
 ```
 
-The writer targets are `markdown`, `text`, and `ansi`. Carve ships all five targets by default.
+Carve ships the targets `html`, `carve`, `markdown`, `plain`, and `ansi`. `markdown`, `plain`, and `ansi` are reserved for the engine; a custom writer with the target `text` replaces the output of `renderPlainText()`.
 
 ## Diagnostics
 
@@ -76,7 +76,7 @@ the current source.
 
 ## Includes
 
-Configure a Carve `IncludeResolver` in `CarveConfig::includeResolver`, then call `renderIncluded()` with an optional `IncludeOptions` value. The result carries HTML, diagnostics, and dependencies. `suppressedWarnings` is currently null because Carve does not expose that count. Depth and byte limits may be narrowed; nondefault resolver-call and warning limits fail explicitly until the engine supplies them.
+Configure a Carve `IncludeResolver` in `CarveConfig::includeResolver`, then call `renderIncluded()` with an optional `IncludeOptions` value. The result carries HTML, diagnostics, and dependencies. Depth and byte limits may be narrowed; a nondefault resolver-call limit fails explicitly because the engine has no such limit. `warningLimit` bounds the diagnostics about includes that could not be read, 100 by default. It does not bound rendering losses such as `include-unresolved`, which are also in `warnings` and stop at 100. `suppressedWarnings` counts what both limits held back.
 
 ## Lint, format and import
 
@@ -167,10 +167,11 @@ composer require tempest/highlight markup-carve/tempest-highlight-carve
 
 With [tempest-highlight-carve](https://github.com/markup-carve/tempest-highlight-carve)
 installed, `carve` and `crv` fences are highlighted too. Fences in a language
-the highlighter does not know, and fences with attributes or a label, keep the
-default markup. Style the output with a tempest/highlight theme. Pass a
-configured `Highlighter` to `new TempestHighlightExtension($highlighter)` to
-add languages or change the theme.
+the highlighter does not know keep the default markup. Attributes, a title and a
+caption are kept on highlighted fences. Style the output with a
+tempest/highlight theme. Pass a configured `Highlighter` to
+`new TempestHighlightExtension($highlighter)` to add languages or change the
+theme.
 
 ## Test assertions
 

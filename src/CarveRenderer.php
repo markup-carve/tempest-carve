@@ -161,9 +161,10 @@ final class CarveRenderer
         if ($options->resolverCallLimit !== 1000) {
             throw new InvalidArgumentException('Carve has no separate include resolver-call limit.');
         }
-        $resolverKeyBefore = $this->includeResolver instanceof IncludeCacheKeyProvider
-            ? $this->includeResolver->includeCacheKey([])
+        $keyProvider = $this->cache !== null && $this->config->cacheEnabled && $this->includeResolver instanceof IncludeCacheKeyProvider
+            ? $this->includeResolver
             : null;
+        $resolverKeyBefore = $keyProvider?->includeCacheKey([]);
         $includeSources = [];
         $resolver = $this->capturingResolver($this->includeResolver, $includeSources);
         $includes = new Includes($resolver, $options->currentPath, $options->depthLimit, $options->byteBudget, $options->warningLimit);
@@ -182,8 +183,8 @@ final class CarveRenderer
         ));
         $render = fn (): RenderResult => $this->renderEngine($parsed->tree, $engineOptions);
         $renderResult = null;
-        if ($this->cache !== null && $this->config->cacheEnabled && $this->includeResolver instanceof IncludeCacheKeyProvider) {
-            $resolverKeyAfter = $this->includeResolver->includeCacheKey($dependencies);
+        if ($this->cache !== null && $keyProvider !== null) {
+            $resolverKeyAfter = $keyProvider->includeCacheKey($dependencies);
             if ($resolverKeyBefore === $resolverKeyAfter) {
                 $context = json_encode([
                     self::CACHE_SCHEMA, $this->configurationFingerprint, $resolverKeyAfter,

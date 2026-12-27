@@ -412,6 +412,22 @@ final class CarveRendererTest extends TestCase
     }
 
     #[Test]
+    public function testComputesNoIncludeCacheKeyWithoutCaching(): void
+    {
+        $resolver = new DatabaseIncludeResolver();
+        $renderers = [
+            CarveRenderer::safe(includeResolver: $resolver),
+            CarveRenderer::safe(new CarveConfig(cacheEnabled: true), includeResolver: $resolver),
+            CarveRenderer::safe(cache: new GenericCache(new ArrayAdapter()), includeResolver: $resolver),
+        ];
+
+        foreach ($renderers as $renderer) {
+            self::assertStringContainsString('Database chapter', $renderer->renderIncluded('{{ chapter }}')->html);
+        }
+        self::assertSame(0, $resolver->cacheKeyCalls);
+    }
+
+    #[Test]
     public function testIncludeCacheSeparatesOptions(): void
     {
         $adapter = new ArrayAdapter();

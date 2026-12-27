@@ -1,6 +1,6 @@
 # Configuration
 
-The package discovers `CarveConfig` automatically. Create `config/carve.config.php` in the application to override it:
+The package discovers `CarveConfig` automatically. Create `carve.config.php` in a folder listed under `autoload.psr-4` in the application's `composer.json`, such as `app/carve.config.php`, to override it. A top-level `config` folder is not searched by default:
 
 ```php
 use MarkupCarve\Tempest\CarveConfig;
@@ -56,7 +56,7 @@ new CarveConfig(extensions: ['tabs', ['type' => 'external_links', 'internal_host
 new CarveConfig(extensions: [Name::Tabs, ['type' => Name::ExternalLinks, 'internal_hosts' => ['example.com']]]);
 ```
 
-`writers` accepts Carve `OutputWriter` instances. The engine ships `html`, `carve`, `text`, `markdown`, and `ansi`. Register custom writers only for additional targets.
+`writers` accepts Carve `OutputWriter` instances. The engine ships `html`, `carve`, `plain`, `markdown`, and `ansi`; a custom `text` writer replaces the plain text output. Register custom writers only for additional targets.
 
 `renderers` maps extension names to `'standard'`, a `Closure`, or a supported `['standard' => [option => value]]` map. The adapter registers the standard renderer for `table_of_contents` and `toc_placement` when configured. An entry in `renderers` for the same extension takes precedence.
 
@@ -83,4 +83,4 @@ A Carve `Rules` object built from `RuleSetting` values with `LintRule` cases is 
 
 Caching is off by default. A cache key covers source, target, profile, rendering policy, extensions, writers, renderers, and `cacheKeySalt`. A custom extension, writer, or renderer with nonserializable state requires an explicit salt. Change the salt when its behavior changes.
 
-`includeResolver` is a container-resolvable Carve `IncludeResolver`. Its `resolve(IncludeRequest $request): IncludeResponse` method receives `path`, `from`, `options`, `section`, and `budget`. Return `new IncludeResponse(text: $source, id: $stableId)` for a document or `new IncludeResponse(failure: IncludeFailure::NotFound)` for a missing one. All parsing and rendering use the 0.2 include resolver. Include output is cached only when the resolver also implements `IncludeCacheKeyProvider`. `IncludeOptions` can narrow depth and byte limits; Carve does not expose the old resolver-call and warning limits yet, and nondefault values fail explicitly.
+`includeResolver` is a container-resolvable Carve `IncludeResolver`. Its `resolve(IncludeRequest $request): IncludeResponse` method receives `path`, `from`, `options`, `section`, and `budget`. Return `new IncludeResponse(text: $source, id: $stableId)` for a document or `new IncludeResponse(failure: IncludeFailure::NotFound)` for a missing one. All parsing and rendering use the 0.2 include resolver. Include output is cached only when the resolver also implements `IncludeCacheKeyProvider`. `IncludeOptions` can narrow depth and byte limits and set `warningLimit`, the number of include diagnostics to keep. Carve has no resolver-call limit, so a nondefault `resolverCallLimit` fails explicitly.
