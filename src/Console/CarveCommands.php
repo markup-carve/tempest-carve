@@ -194,8 +194,12 @@ final readonly class CarveCommands
                 : $this->carve->lintIncluded($source, $path, $resolver);
             foreach ($warnings as $warning) {
                 $location = sprintf('%s:%d:%d', $warning->file ?? $path, $warning->line, $warning->column);
-                // A file that is both linted and included by another one would report twice.
-                $rows[$location . "\0" . $warning->rule . "\0" . $warning->message] = sprintf('%s  %s  %s', $location, $warning->rule, $warning->message);
+                // A file that is both linted and included by another one would report twice; the resolver names it from the root.
+                $file = $warning->file === null ? $path : (realpath($includeRoot . '/' . $warning->file) ?: $warning->file);
+                $key = implode("\0", [$file, $warning->line, $warning->column, $warning->rule, $warning->message]);
+                if ($warning->file === null || !isset($rows[$key])) {
+                    $rows[$key] = sprintf('%s  %s  %s', $location, $warning->rule, $warning->message);
+                }
             }
         }
 
