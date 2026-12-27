@@ -218,9 +218,7 @@ final class CarveRenderer
         int $maxRenderLosses = 100,
         CarveProfile|string|null $profile = null,
     ): RenderReport {
-        if ($maxRenderLosses < 0) {
-            throw new InvalidArgumentException('Carve maximum render losses must not be negative.');
-        }
+        $maxRenderLosses = max(0, $maxRenderLosses);
         $options = $this->options($profile, strictLosses: $strictLosses, maxLosses: $strictLosses ? OptionDefault::Unset : PHP_INT_MAX);
         $result = $this->renderEngine($source, $options);
         $positions = new DiagnosticPositions($source);

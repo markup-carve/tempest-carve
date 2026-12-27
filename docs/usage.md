@@ -66,9 +66,9 @@ Warnings contain source line and column information; both count from 1, and
 columns count Unicode code points. Losses report source that
 the HTML target cannot represent, and profile violations explain content that
 the selected profile removed or degraded. `losses` holds the first 100 entries
-by default; the third method argument changes that limit and must not be
-negative. `totalLosses` always counts every loss, `lossesTruncated` tells
-whether some are missing from `losses`, and `profileViolations` is complete.
+by default; the third method argument changes that limit. `totalLosses` always
+counts every loss, `lossesTruncated` tells whether some are missing from
+`losses`, and `profileViolations` is complete.
 With `strictLosses: true` any loss throws `CarveRenderError` instead of
 returning a report.
 Report rendering bypasses the output cache so its diagnostics always describe

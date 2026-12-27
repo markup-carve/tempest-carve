@@ -209,12 +209,13 @@ final class CarveRendererTest extends TestCase
     }
 
     #[Test]
-    public function testReportRejectsANegativeLossLimit(): void
+    public function testReportTakesANegativeLossLimitAsZero(): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Carve maximum render losses must not be negative.');
+        $empty = CarveRenderer::safe()->renderWithReport('', maxRenderLosses: -1);
+        self::assertSame([[], 0, false], [$empty->losses, $empty->totalLosses, $empty->lossesTruncated]);
 
-        CarveRenderer::safe()->renderWithReport('', maxRenderLosses: -1);
+        $report = CarveRenderer::safe()->renderWithReport('[x](file:a) [y](file:b)', maxRenderLosses: -1);
+        self::assertSame([[], 2, true], [$report->losses, $report->totalLosses, $report->lossesTruncated]);
     }
 
     #[Test]
