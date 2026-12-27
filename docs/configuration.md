@@ -32,7 +32,7 @@ The default profile is `full`. `CarveProfile` offers `Full`, `Article`, `Comment
 
 `headingIds` accepts `off`, `keep-case`, `lower`, `ascii`, `ascii-lower`, `ascii-strict`, or `ascii-strict-lower`. `mode` accepts `interactive` or `static`. `sections` controls heading sections, `smartTypography` is a boolean, and `sourceLines` adds source line attributes. `softBreakMode` maps to the engine `softBreak` option (`newline`, `space`, or `br`).
 
-A one-off profile can be passed to `render()`, `renderHtml()`, or `renderWithReport()`:
+The profile applies to every output format. A one-off profile can be passed to `render()`, `renderHtml()`, `renderMarkdown()`, `renderPlainText()`, `renderAnsi()`, or `renderWithReport()`:
 
 ```php
 $html = $carve->render($source, CarveProfile::Comment);
