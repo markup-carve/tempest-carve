@@ -26,12 +26,50 @@ use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Wikilinks;
 use MarkupCarve\Tempest\Highlight\TempestHighlightExtension;
+use Tempest\Container\Container;
 
 /**
  * @phpstan-type OptionValue scalar|null|array<array-key, OptionValue>
  */
 final class ExtensionFactory
 {
+    /**
+     * @param list<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider|\MarkupCarve\Carve\Extension\Name|string|array<string, mixed>> $entries
+     * @param \Tempest\Container\Container|null $container Needed only for entries that name an extension class.
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return array{list<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider>, array<int, string>} The
+     *   extensions and the cache fingerprints of those given as plain data.
+     */
+    public function resolve(array $entries, ?Container $container = null): array
+    {
+        $extensions = [];
+        $keys = [];
+        foreach ($entries as $index => $entry) {
+            if ($entry instanceof ExtensionDefinition || $entry instanceof ExtensionProvider) {
+                $extensions[] = $entry;
+            } elseif (is_string($entry) && class_exists($entry)) {
+                if ($container === null) {
+                    throw new InvalidArgumentException(sprintf('Configured Carve extension %s needs the Tempest container. Get CarveRenderer from the container or pass the extension object.', $entry));
+                }
+                $resolved = $container->get($entry);
+                if (!$resolved instanceof ExtensionDefinition && !$resolved instanceof ExtensionProvider) {
+                    throw new InvalidArgumentException(sprintf('Configured Carve extension %s must be a definition or provider.', $entry));
+                }
+                $extensions[] = $resolved;
+            } else {
+                $extensions[] = $this->create($entry);
+                $fingerprint = $this->fingerprint($entry);
+                if ($fingerprint !== null) {
+                    $keys[$index] = $fingerprint;
+                }
+            }
+        }
+
+        return [$extensions, $keys];
+    }
+
     /**
      * @param \MarkupCarve\Carve\Extension\Name|array<string, mixed>|string $entry
      *
