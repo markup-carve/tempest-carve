@@ -159,8 +159,15 @@ final class ExtensionFactory
                         AttributeMode::Block,
                     );
                     $title = $node->source?->title;
-                    if ($title !== null && !in_array('title', array_map(static fn (Attribute $attr): string => strtolower($attr->name), $attrs), true)) {
+                    $names = array_map(static fn (Attribute $attr): string => strtolower($attr->name), $attrs);
+                    if ($title !== null && !in_array('title', $names, true)) {
                         $attrs[] = new Attribute('title', $title);
+                    }
+                    if (!in_array('role', $names, true)) {
+                        $attrs[] = new Attribute('role', 'img');
+                    }
+                    if (array_intersect(['aria-label', 'aria-labelledby'], $names) === []) {
+                        $attrs[] = new Attribute('aria-label', $language);
                     }
 
                     return new Element('pre', $attrs, [new Text($fence instanceof CodeBlock ? $fence->value : '')]);

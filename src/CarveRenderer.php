@@ -52,7 +52,7 @@ final class CarveRenderer
     /**
      * @var string
      */
-    private const CACHE_SCHEMA = '4';
+    private const CACHE_SCHEMA = '5';
 
     /**
      * @var list<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider>
