@@ -7,6 +7,7 @@ namespace MarkupCarve\Tempest\Console;
 use FilesystemIterator;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Fidelity;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\FileResolver;
@@ -197,12 +198,28 @@ final readonly class CarveCommands
             if ($diagnostic->channel !== Channel::RenderLoss && $diagnostic->fidelity !== Fidelity::Dropped) {
                 continue;
             }
-            [$line, $column] = $diagnostic->range === null ? [$diagnostic->sourceLine ?? 1, 1] : $positions->of($diagnostic);
-            fwrite(STDERR, sprintf("%s:%d:%d  %s  %s\n", $path, $line, $column, $diagnostic->code->value, $diagnostic->message));
+            fwrite(STDERR, sprintf("%s  %s  %s\n", $path . $this->location($diagnostic, $positions), $diagnostic->code->value, $diagnostic->message));
         }
         if ($result->suppressedDiagnostics > 0) {
             fwrite(STDERR, sprintf("%s: %d more not shown\n", $path, $result->suppressedDiagnostics));
         }
+    }
+
+    /**
+     * As much of `:line:column` as the importer knows.
+     */
+    private function location(Diagnostic $diagnostic, DiagnosticPositions $positions): string
+    {
+        $line = $diagnostic->sourceLine;
+        if ($diagnostic->range !== null) {
+            [$found, $column] = $positions->of($diagnostic);
+            // Markdown also ends a line at a lone carriage return; then only its own line number is right.
+            if ($line === null || $line === $found) {
+                return sprintf(':%d:%d', $found, $column);
+            }
+        }
+
+        return $line === null ? '' : ':' . $line;
     }
 
     /**

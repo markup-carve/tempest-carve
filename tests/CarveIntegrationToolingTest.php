@@ -12,7 +12,6 @@ use MarkupCarve\Tempest\CarveProfile;
 use MarkupCarve\Tempest\CarveRenderer;
 use MarkupCarve\Tempest\Mapper\CarveContent;
 use PHPUnit\Framework\Attributes\Test;
-use RuntimeException;
 use Tempest\Validation\Validator;
 use Tests\Fixtures\Post;
 use function Tempest\Mapper\map;
@@ -26,12 +25,18 @@ final class CarveIntegrationToolingTest extends IntegrationTestCase
      */
     private array $temporaryFiles = [];
 
+    private ?string $temporaryDirectory = null;
+
     protected function tearDown(): void
     {
         foreach ($this->temporaryFiles as $file) {
             if (is_file($file)) {
                 unlink($file);
             }
+        }
+
+        if ($this->temporaryDirectory !== null) {
+            rmdir($this->temporaryDirectory);
         }
 
         parent::tearDown();
@@ -187,31 +192,36 @@ final class CarveIntegrationToolingTest extends IntegrationTestCase
     }
 
     #[Test]
-    public function testFmtCommandNamesAFileItCannotFormatAndContinues(): void
+    public function testFmtCommandNamesEachFileItCannotFormatAndContinues(): void
     {
-        $this->container->config(new CarveConfig(extensions: [
-            new ExtensionDefinition(
-                'tests.refused',
-                '1',
-                matcher: new Matcher(BlockExtensionForm::Fence, 'odd'),
-                transform: static function (): never {
-                throw new RuntimeException('This fence cannot be read.');
-            },
-            ),
-        ]));
-        $directory = sys_get_temp_dir() . '/tempest-carve-fmt-' . bin2hex(random_bytes(6));
+        // The engine refuses two extensions of one name in every format call.
+        $extension = new ExtensionDefinition('tests.twice', '1', matcher: new Matcher(BlockExtensionForm::Fence, 'twice'));
+        $this->container->config(new CarveConfig(extensions: [$extension, $extension]));
+        $directory = $this->temporaryDirectory = sys_get_temp_dir() . '/tempest-carve-fmt-' . bin2hex(random_bytes(6));
         mkdir($directory);
-        $refused = $this->temporaryFiles[] = $directory . '/a.crv';
-        $other = $this->temporaryFiles[] = $directory . '/b.crv';
-        file_put_contents($refused, "```odd\n1\n```\n");
-        file_put_contents($other, "# T\n");
+        foreach (['a', 'b'] as $name) {
+            $file = $this->temporaryFiles[] = $directory . '/' . $name . '.crv';
+            file_put_contents($file, "# T\n");
+        }
 
         $this->console->call('carve:fmt ' . $directory . ' --write')
             ->assertError()
-            ->assertContains('a.crv] could not be formatted: This fence cannot be read.');
+            ->assertContains('a.crv] could not be formatted: ')
+            ->assertContains('b.crv] could not be formatted: ');
 
-        self::assertSame("```odd\n1\n```\n", file_get_contents($refused));
-        self::assertSame("= T\n", file_get_contents($other));
+        self::assertSame("# T\n", file_get_contents($directory . '/a.crv'));
+    }
+
+    #[Test]
+    public function testConvertCommandNamesOnlyKnownPositions(): void
+    {
+        $file = $this->temporaryFile('denied', 'md');
+        file_put_contents($file, "Title\n\n[doc](file:notes)\n");
+        self::assertStringContainsString($file . '  import-destination-denied  ', $this->convert($file)[2]);
+
+        // Markdown ends a line at a lone carriage return, which Carve positions do not.
+        file_put_contents($file, "Title\r\r~~~php test\rsource\r~~~\r");
+        self::assertStringContainsString($file . ':3  ', $this->convert($file)[2]);
     }
 
     #[Test]
