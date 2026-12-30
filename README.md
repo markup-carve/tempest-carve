@@ -19,6 +19,11 @@ composer require markup-carve/tempest-carve:^0.2
 php tempest discovery:generate --no-interaction
 ```
 
+Tempest 3.19 to 3.21 pins a `nette/php-generator` version with two security
+advisories, so Composer 2.11 can refuse to install any Tempest application. See
+[#59](https://github.com/markup-carve/tempest-carve/issues/59) for the details and
+the Composer setting that allows it until Tempest releases a fix.
+
 ```html
 <x-carve :content="$document" />
 ```

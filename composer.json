@@ -74,7 +74,8 @@
         "policy": {
             "advisories": {
                 "ignore-id": {
-                    "PKSA-255c-td5d-vgjc": "tempest/generation (through tempest/console and tempest/framework) pins nette/php-generator 4.2.3 and no release moves it yet; this package generates no code from untrusted input."
+                    "PKSA-255c-td5d-vgjc": "tempest/generation (through tempest/console and tempest/framework) pins nette/php-generator 4.2.3 and no release moves it yet; this package generates no code from untrusted input.",
+                    "PKSA-x6zg-wxpr-hcw1": "Follow-up advisory for the same nette/php-generator pin, fixed in 4.2.7; the same reason applies."
                 }
             }
         },

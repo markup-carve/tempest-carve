@@ -6,8 +6,13 @@ namespace MarkupCarve\Tempest\Console;
 
 use FilesystemIterator;
 use InvalidArgumentException;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Fidelity;
+use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Tempest\CarveRenderer;
+use MarkupCarve\Tempest\Internal\DiagnosticPositions;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Tempest\Console\Console;
@@ -104,7 +109,14 @@ final readonly class CarveCommands
 
                 continue;
             }
-            $formatted = $this->carve->format($source, $alignTables);
+            try {
+                $formatted = $this->carve->format($source, $alignTables);
+            } catch (Throwable $exception) {
+                $failed = true;
+                $this->console->error(sprintf('File [%s] could not be formatted: %s', $file, $exception->getMessage()));
+
+                continue;
+            }
             if ($check) {
                 if ($formatted !== $source) {
                     $unformatted++;
@@ -154,8 +166,8 @@ final readonly class CarveCommands
         };
         try {
             $converted = match ($from) {
-                'markdown', 'md', 'gfm' => $this->carve->fromMarkdown($source),
-                'html' => $this->carve->fromHtml($source),
+                'markdown', 'md', 'gfm' => $this->carve->import($source, ImportFormat::Gfm),
+                'html' => $this->carve->import($source, ImportFormat::Html),
                 default => null,
             };
         } catch (Throwable $exception) {
@@ -169,7 +181,28 @@ final readonly class CarveCommands
             return ExitCode::INVALID;
         }
 
-        return $this->emit($converted, $output);
+        $this->reportLosses($path, $source, $converted);
+
+        return $this->emit($converted->source, $output);
+    }
+
+    /**
+     * Standard error, so that redirected output holds only the converted document.
+     */
+    private function reportLosses(string $path, string $source, ImportResult $result): void
+    {
+        $positions = new DiagnosticPositions($source);
+        foreach ($result->diagnostics as $diagnostic) {
+            // A Markdown import also assesses every node it read; only what it dropped is a loss.
+            if ($diagnostic->channel !== Channel::RenderLoss && $diagnostic->fidelity !== Fidelity::Dropped) {
+                continue;
+            }
+            [$line, $column] = $diagnostic->range === null ? [$diagnostic->sourceLine ?? 1, 1] : $positions->of($diagnostic);
+            fwrite(STDERR, sprintf("%s:%d:%d  %s  %s\n", $path, $line, $column, $diagnostic->code->value, $diagnostic->message));
+        }
+        if ($result->suppressedDiagnostics > 0) {
+            fwrite(STDERR, sprintf("%s: %d more not shown\n", $path, $result->suppressedDiagnostics));
+        }
     }
 
     /**

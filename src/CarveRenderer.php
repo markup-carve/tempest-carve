@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Extension\TabsMode;
+use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\IncludeDependency;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
@@ -305,12 +306,21 @@ final class CarveRenderer
      */
     public function fromMarkdown(string $source): string
     {
-        return Carve::importDocument($source, host: new PhpImport(ImportFormat::Gfm))->source;
+        return $this->import($source, ImportFormat::Gfm)->source;
     }
 
     public function fromHtml(string $source): string
     {
-        return Carve::importDocument($source, host: new PhpImport(ImportFormat::Html))->source;
+        return $this->import($source, ImportFormat::Html)->source;
+    }
+
+    /**
+     * The converted source with the importer's diagnostics: `render-loss` entries name dropped or changed content, and a
+     * Markdown import also assesses every node it read.
+     */
+    public function import(string $source, ImportFormat $format): ImportResult
+    {
+        return Carve::importDocument($source, host: new PhpImport($format));
     }
 
     private function renderOutput(OutputFormat $output, string $source, CarveProfile|string|null $profile): string

@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveProfile;
 use MarkupCarve\Tempest\CarveRenderer;
 use MarkupCarve\Tempest\Mapper\CarveContent;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Tempest\Validation\Validator;
 use Tests\Fixtures\Post;
 use function Tempest\Mapper\map;
@@ -147,6 +151,67 @@ final class CarveIntegrationToolingTest extends IntegrationTestCase
             ->assertInvalid()
             ->assertContains('Cannot tell the input format');
         $this->console->call('carve:convert ' . $this->files . '/table.crv --from=markdown')->assertSuccess();
+    }
+
+    #[Test]
+    public function testConvertCommandReportsLossesOnStandardError(): void
+    {
+        $file = $this->temporaryFile('loss', 'html');
+        file_put_contents($file, "<p>a</p>\n<p>\u{e9}<iframe src=\"x\"></iframe></p>");
+
+        [$code, $output, $errors] = $this->convert($file);
+        self::assertSame(0, $code, $errors);
+        self::assertSame("a\n\n\u{e9}\n", $output);
+        self::assertStringContainsString($file . ':2:5  import-element-dropped  ', $errors);
+
+        // The Markdown importer assesses every node, which is no loss.
+        self::assertSame('', $this->convert($this->files . '/page.md')[2]);
+    }
+
+    /**
+     * @return array{int, string, string}
+     */
+    private function convert(string $file): array
+    {
+        $process = proc_open(
+            [PHP_BINARY, 'vendor/bin/tempest', 'carve:convert', $file],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            dirname(__DIR__),
+        );
+        self::assertIsResource($process);
+        $output = (string)stream_get_contents($pipes[1]);
+        $errors = (string)stream_get_contents($pipes[2]);
+
+        return [proc_close($process), $output, $errors];
+    }
+
+    #[Test]
+    public function testFmtCommandNamesAFileItCannotFormatAndContinues(): void
+    {
+        $this->container->config(new CarveConfig(extensions: [
+            new ExtensionDefinition(
+                'tests.refused',
+                '1',
+                matcher: new Matcher(BlockExtensionForm::Fence, 'odd'),
+                transform: static function (): never {
+                throw new RuntimeException('This fence cannot be read.');
+            },
+            ),
+        ]));
+        $directory = sys_get_temp_dir() . '/tempest-carve-fmt-' . bin2hex(random_bytes(6));
+        mkdir($directory);
+        $refused = $this->temporaryFiles[] = $directory . '/a.crv';
+        $other = $this->temporaryFiles[] = $directory . '/b.crv';
+        file_put_contents($refused, "```odd\n1\n```\n");
+        file_put_contents($other, "# T\n");
+
+        $this->console->call('carve:fmt ' . $directory . ' --write')
+            ->assertError()
+            ->assertContains('a.crv] could not be formatted: This fence cannot be read.');
+
+        self::assertSame("```odd\n1\n```\n", file_get_contents($refused));
+        self::assertSame("= T\n", file_get_contents($other));
     }
 
     #[Test]
