@@ -76,7 +76,7 @@ the current source.
 
 ## Includes
 
-Configure a Carve `IncludeResolver` in `CarveConfig::includeResolver`, then call `renderIncluded()` with an optional `IncludeOptions` value. The result carries HTML, diagnostics, and dependencies. Depth and byte limits may be narrowed; a nondefault resolver-call limit fails explicitly because the engine has no such limit. `warningLimit` bounds the diagnostics about includes that could not be read, 100 by default. It does not bound rendering losses such as `include-unresolved`, which are also in `warnings` and stop at 100. `suppressedWarnings` counts what both limits held back.
+Configure a Carve `IncludeResolver` in `CarveConfig::includeResolver`, then call `renderIncluded()` with an optional `IncludeOptions` value. The result carries HTML, diagnostics, and dependencies. Depth and byte limits may be narrowed. One document expands at most 1,000 includes; `resolverCallLimit` lowers that cap and cannot raise it. `warningLimit` bounds the diagnostics about includes that could not be read, 100 by default. It does not bound rendering losses such as `include-unresolved`, which are also in `warnings` and stop at 100. `suppressedWarnings` counts what both limits held back.
 
 ## Lint, format and import
 

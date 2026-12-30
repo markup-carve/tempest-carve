@@ -164,8 +164,8 @@ final class CarveRenderer
             throw new InvalidArgumentException('No Carve include resolver is configured.');
         }
         $options ??= new IncludeOptions();
-        if ($options->resolverCallLimit !== 1000) {
-            throw new InvalidArgumentException('Carve has no separate include resolver-call limit.');
+        if ($options->resolverCallLimit < 0 || $options->resolverCallLimit > 1000) {
+            throw new InvalidArgumentException('The include resolverCallLimit must be between 0 and 1000, the maximum Carve allows per document.');
         }
         $keyProvider = $this->cache !== null && $this->config->cacheEnabled && $this->includeResolver instanceof IncludeCacheKeyProvider
             ? $this->includeResolver
@@ -173,7 +173,7 @@ final class CarveRenderer
         $resolverKeyBefore = $keyProvider?->includeCacheKey([]);
         $includeSources = [];
         $resolver = $this->capturingResolver($this->includeResolver, $includeSources);
-        $includes = new Includes($resolver, $options->currentPath, $options->depthLimit, $options->byteBudget, $options->warningLimit);
+        $includes = new Includes($resolver, $options->currentPath, $options->depthLimit, $options->byteBudget, $options->warningLimit, $options->resolverCallLimit);
         $engineOptions = $this->options($profile, $includes);
         $parsed = Carve::parseWithDiagnostics($source, new Options(
             extensions: $this->htmlExtensions(),

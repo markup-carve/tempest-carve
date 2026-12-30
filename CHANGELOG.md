@@ -7,6 +7,37 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-30
+
+### Breaking
+
+- A `CarveRenderer` created without the container now uses the `extensions` of its configuration. Class names in that list need the container, so they throw there; pass the extension object, or `extensions: []` for the old output (#65).
+- Require carve-php 0.2.4, which needs the `ctype` and `mbstring` extensions. It expands at most 1,000 includes per document; split a larger one (#69).
+- `carve:lint` and `lint: true` in `ValidCarve` report the `|---|` row of a pasted Markdown table through the new default rule `markdown-table-separator-row`. Set it to `RuleState::Off` in `lintRules` to accept such tables (#69).
+
+### Fixes
+
+- Markdown, plain text and ANSI exports use the selected profile and the configured extensions, as HTML does. Input over the length limit of a profile throws `CarveInputError` in every format (#62).
+- `ValidCarve` rejects markup that the profile prohibits even when many other losses come first (#62).
+- Reports count every loss, list every profile violation and honor a loss limit above 100. A negative limit counts as zero (#61).
+- `strictLosses: true` rejects any loss; it could return HTML with a loss in it (#61).
+- Lines and columns of diagnostics count code points, not bytes, and large documents with many findings no longer take quadratic time (#60).
+- `carve:lint` with an include root reports a file once when it is both linted and included (#60).
+- Diagram fences keep their id, classes, other attributes and title, with carve-php 0.2.4 also in `plantuml` without a `language` (#63, #69).
+- `carve:convert` lists dropped or changed content on standard error; it used to drop it without a report (#68).
+- `carve:fmt` names a file it cannot format, leaves it unchanged and goes on with the next one. It used to stop with a stack trace (#68).
+- `carve:fmt` and `carve:lint` skip an unreadable directory, name it and exit 1 (#68).
+- Lint and import messages print control characters of the document as escapes (#68).
+- Rendering with includes no longer asks the resolver for a cache key when caching is off (#64).
+
+### Improvements
+
+- The `table_chart` extension of carve-php 0.2.4 draws a chart from a pipe table with a `chart` attribute and keeps the table below it (#69).
+- `IncludeOptions::$resolverCallLimit` lowers the include cap. Every value but the default used to throw (#69).
+- `mermaid`, `fenced_render` and `plantuml` with a `language` write `role="img"` and an `aria-label`, so screen readers announce the diagram. Set your own with `aria-label` or `aria-labelledby` on the fence (#67).
+- New `CarveRenderer::import()` returns the converted source together with the importer's diagnostics (#68).
+- The documentation names `app/carve.config.php` as the configuration file, and describes the include warning limit and the writer names as they are (#64).
+
 ## [0.2.2] - 2026-12-19
 
 ### Fixes
