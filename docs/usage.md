@@ -89,6 +89,16 @@ $fromHtml = $carve->fromHtml($html);
 
 `CarveConfig::$lintRules` turns rules on or off (see [Configuration](configuration.md#lint-rules)). Each lint finding has `rule`, `message`, `file`, `line`, `column`, and the underlying Carve `diagnostic`. HTML import uses Carve's importer. `fromMarkdown()` imports GitHub Flavored Markdown, as in 0.1: tables, task lists and strikethrough convert.
 
+`import()` returns the engine's `ImportResult`, with the converted `source` and the `diagnostics` of the import. An entry on the `RenderLoss` channel names content that Carve could not keep:
+
+```php
+use MarkupCarve\Carve\Option\ImportFormat;
+
+$result = $carve->import($html, ImportFormat::Html);
+$result->source;
+$result->diagnostics;
+```
+
 ## Console commands
 
 | Command | Does |
@@ -99,6 +109,9 @@ $fromHtml = $carve->fromHtml($html);
 | `carve:convert <path> [--from=markdown\|gfm\|html] [--output=file]` | Converts HTML or GitHub Flavored Markdown to Carve |
 
 Commands use the discovered `CarveRenderer`, so configured extensions apply.
+`carve:convert` lists dropped or changed content on standard error, so redirected
+output holds only the document. `carve:fmt` leaves a file it cannot format
+unchanged, names it, goes on with the next one and exits 1.
 Tempest matches positional arguments by position, so put the path before the
 flags.
 

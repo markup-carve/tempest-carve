@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Tempest\CarveConfig;
 use MarkupCarve\Tempest\CarveProfile;
 use MarkupCarve\Tempest\CarveRenderer;
@@ -22,12 +25,18 @@ final class CarveIntegrationToolingTest extends IntegrationTestCase
      */
     private array $temporaryFiles = [];
 
+    private ?string $temporaryDirectory = null;
+
     protected function tearDown(): void
     {
         foreach ($this->temporaryFiles as $file) {
             if (is_file($file)) {
                 unlink($file);
             }
+        }
+
+        if ($this->temporaryDirectory !== null) {
+            rmdir($this->temporaryDirectory);
         }
 
         parent::tearDown();
@@ -147,6 +156,108 @@ final class CarveIntegrationToolingTest extends IntegrationTestCase
             ->assertInvalid()
             ->assertContains('Cannot tell the input format');
         $this->console->call('carve:convert ' . $this->files . '/table.crv --from=markdown')->assertSuccess();
+    }
+
+    #[Test]
+    public function testConvertCommandReportsLossesOnStandardError(): void
+    {
+        $file = $this->temporaryFile('loss', 'html');
+        file_put_contents($file, "<p>a</p>\n<p>\u{e9}<iframe src=\"x\"></iframe></p>");
+
+        [$code, $output, $errors] = $this->convert($file);
+        self::assertSame(0, $code, $errors);
+        self::assertSame("a\n\n\u{e9}\n", $output);
+        self::assertStringContainsString($file . ':2:5  import-element-dropped  ', $errors);
+
+        // The Markdown importer assesses every node, which is no loss.
+        self::assertSame('', $this->convert($this->files . '/page.md')[2]);
+    }
+
+    /**
+     * @return array{int, string, string}
+     */
+    private function convert(string $file): array
+    {
+        $process = proc_open(
+            [PHP_BINARY, 'vendor/bin/tempest', 'carve:convert', $file],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            dirname(__DIR__),
+        );
+        self::assertIsResource($process);
+        $output = (string)stream_get_contents($pipes[1]);
+        $errors = (string)stream_get_contents($pipes[2]);
+
+        return [proc_close($process), $output, $errors];
+    }
+
+    #[Test]
+    public function testFmtCommandNamesEachFileItCannotFormatAndContinues(): void
+    {
+        // The engine refuses two extensions of one name in every format call.
+        $extension = new ExtensionDefinition('tests.twice', '1', matcher: new Matcher(BlockExtensionForm::Fence, 'twice'));
+        $this->container->config(new CarveConfig(extensions: [$extension, $extension]));
+        $directory = $this->temporaryDirectory = sys_get_temp_dir() . '/tempest-carve-fmt-' . bin2hex(random_bytes(6));
+        mkdir($directory);
+        foreach (['a', 'b'] as $name) {
+            $file = $this->temporaryFiles[] = $directory . '/' . $name . '.crv';
+            file_put_contents($file, "# T\n");
+        }
+
+        $this->console->call('carve:fmt ' . $directory . ' --write')
+            ->assertError()
+            ->assertContains('a.crv] could not be formatted: ')
+            ->assertContains('b.crv] could not be formatted: ');
+
+        self::assertSame("# T\n", file_get_contents($directory . '/a.crv'));
+    }
+
+    #[Test]
+    public function testConvertCommandNamesOnlyKnownPositions(): void
+    {
+        $file = $this->temporaryFile('denied', 'md');
+        file_put_contents($file, "Title\n\n[doc](file:notes)\n");
+        self::assertStringContainsString($file . '  import-destination-denied  ', $this->convert($file)[2]);
+
+        // Markdown ends a line at a lone carriage return, which Carve positions do not.
+        file_put_contents($file, "Title\r\r~~~php test\rsource\r~~~\r");
+        self::assertStringContainsString($file . ':3  ', $this->convert($file)[2]);
+    }
+
+    #[Test]
+    public function testConvertCommandEscapesControlCharactersOfTheDocument(): void
+    {
+        $file = $this->temporaryFile('escape', 'html');
+        file_put_contents($file, "<p on\x1b]0;x\x07=x>a</p>");
+
+        $errors = $this->convert($file)[2];
+        self::assertStringContainsString('\\x1B]0;x\\x07', $errors);
+        self::assertStringNotContainsString("\x1b", $errors);
+    }
+
+    #[Test]
+    public function testFmtCommandSkipsAnUnreadableDirectory(): void
+    {
+        $directory = $this->temporaryDirectory = sys_get_temp_dir() . '/tempest-carve-dir-' . bin2hex(random_bytes(6));
+        mkdir($directory);
+        $locked = $directory . '/locked';
+        mkdir($locked, 0);
+        if (is_readable($locked)) {
+            rmdir($locked);
+            self::markTestSkipped('The user reads every directory.');
+        }
+        $file = $this->temporaryFiles[] = $directory . '/z.crv';
+        file_put_contents($file, "# T\n");
+
+        try {
+            $this->console->call('carve:fmt ' . $directory . ' --write')
+                ->assertError()
+                ->assertContains('locked]: not readable');
+        } finally {
+            rmdir($locked);
+        }
+
+        self::assertSame("= T\n", file_get_contents($file));
     }
 
     #[Test]
