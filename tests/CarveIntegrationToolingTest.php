@@ -225,6 +225,42 @@ final class CarveIntegrationToolingTest extends IntegrationTestCase
     }
 
     #[Test]
+    public function testConvertCommandEscapesControlCharactersOfTheDocument(): void
+    {
+        $file = $this->temporaryFile('escape', 'html');
+        file_put_contents($file, "<p on\x1b]0;x\x07=x>a</p>");
+
+        $errors = $this->convert($file)[2];
+        self::assertStringContainsString('\\x1B]0;x\\x07', $errors);
+        self::assertStringNotContainsString("\x1b", $errors);
+    }
+
+    #[Test]
+    public function testFmtCommandSkipsAnUnreadableDirectory(): void
+    {
+        $directory = $this->temporaryDirectory = sys_get_temp_dir() . '/tempest-carve-dir-' . bin2hex(random_bytes(6));
+        mkdir($directory);
+        $locked = $directory . '/locked';
+        mkdir($locked, 0);
+        if (is_readable($locked)) {
+            rmdir($locked);
+            self::markTestSkipped('The user reads every directory.');
+        }
+        $file = $this->temporaryFiles[] = $directory . '/z.crv';
+        file_put_contents($file, "# T\n");
+
+        try {
+            $this->console->call('carve:fmt ' . $directory . ' --write')
+                ->assertError()
+                ->assertContains('locked]: not readable');
+        } finally {
+            rmdir($locked);
+        }
+
+        self::assertSame("= T\n", file_get_contents($file));
+    }
+
+    #[Test]
     public function testCommandsUseTheConfiguredRenderer(): void
     {
         $this->container->config(new CarveConfig(extensions: [['type' => 'wikilinks', 'url_template' => '/w/{page}']]));

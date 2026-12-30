@@ -16,6 +16,7 @@ use MarkupCarve\Tempest\CarveRenderer;
 use MarkupCarve\Tempest\Internal\DiagnosticPositions;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use SplFileInfo;
 use Tempest\Console\Console;
 use Tempest\Console\ConsoleArgument;
 use Tempest\Console\ConsoleCommand;
@@ -198,7 +199,7 @@ final readonly class CarveCommands
             if ($diagnostic->channel !== Channel::RenderLoss && $diagnostic->fidelity !== Fidelity::Dropped) {
                 continue;
             }
-            fwrite(STDERR, sprintf("%s  %s  %s\n", $path . $this->location($diagnostic, $positions), $diagnostic->code->value, $diagnostic->message));
+            fwrite(STDERR, sprintf("%s  %s  %s\n", $path . $this->location($diagnostic, $positions), $diagnostic->code->value, self::printable($diagnostic->message)));
         }
         if ($result->suppressedDiagnostics > 0) {
             fwrite(STDERR, sprintf("%s: %d more not shown\n", $path, $result->suppressedDiagnostics));
@@ -248,7 +249,7 @@ final readonly class CarveCommands
                 $file = $warning->file === null ? $path : (realpath($includeRoot . '/' . $warning->file) ?: $warning->file);
                 $key = implode("\0", [$file, $warning->line, $warning->column, $warning->rule, $warning->message]);
                 if ($warning->file === null || !isset($rows[$key])) {
-                    $rows[$key] = sprintf('%s  %s  %s', $location, $warning->rule, $warning->message);
+                    $rows[$key] = sprintf('%s  %s  %s', $location, $warning->rule, self::printable($warning->message));
                 }
             }
         }
@@ -281,9 +282,13 @@ final readonly class CarveCommands
         foreach ($paths as $path) {
             if (is_dir($path)) {
                 $found = [];
-                $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS));
-                /** @var \SplFileInfo $file */
-                foreach ($iterator as $file) {
+                foreach ($this->entries($path) as $file) {
+                    if ($file->isDir() && !$file->isReadable()) {
+                        $missing = true;
+                        $this->console->warning(sprintf('Skipping [%s]: not readable.', $file->getPathname()));
+
+                        continue;
+                    }
                     if ($file->isFile() && $file->getExtension() === 'crv') {
                         $found[] = $file->getPathname();
                     }
@@ -299,6 +304,42 @@ final readonly class CarveCommands
         }
 
         return array_values(array_unique($files));
+    }
+
+    /**
+     * The directory itself and everything below it, unreadable directories included.
+     *
+     * @return iterable<\SplFileInfo>
+     */
+    private function entries(string $directory): iterable
+    {
+        $root = new SplFileInfo($directory);
+
+        yield $root;
+
+        if (!$root->isReadable()) {
+            return;
+        }
+        /** @var iterable<\SplFileInfo> $entries */
+        $entries = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST,
+            RecursiveIteratorIterator::CATCH_GET_CHILD,
+        );
+
+        yield from $entries;
+    }
+
+    /**
+     * A message can quote the document, whose control characters a terminal would obey.
+     */
+    private static function printable(string $message): string
+    {
+        return (string)preg_replace_callback(
+            '/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/',
+            static fn (array $match): string => '\\x' . strtoupper(bin2hex($match[0])),
+            $message,
+        );
     }
 
     private function read(string $path): ?string
