@@ -62,6 +62,15 @@ final class EngineConfigTest extends TestCase
         self::assertSame("### Title\n", (new CarveRenderer(extensions: [$shift]))->renderMarkdown("# Title\n"));
     }
 
+    public function testTableChartKeepsTheTableInDetails(): void
+    {
+        $extension = (new ExtensionFactory())->create(['type' => 'table_chart', 'table' => 'details', 'summary' => 'Numbers']);
+        $html = CarveRenderer::safe(extensions: [$extension])->render("{chart=bar}\n|= Month |= Sales |\n| Jan | 10 |\n");
+
+        self::assertStringContainsString('<div class="chart" role="img"', $html);
+        self::assertStringContainsString('<summary>Numbers</summary>', $html);
+    }
+
     public function testExternalLinksNofollowOption(): void
     {
         $entry = ['type' => 'external_links', 'nofollow' => true];

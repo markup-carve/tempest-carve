@@ -50,6 +50,16 @@ final class CarveToolingTest extends TestCase
     }
 
     #[Test]
+    public function testLintReportsAMarkdownTableSeparatorByDefault(): void
+    {
+        $source = "| a | b |\n|---|---|\n| 1 | 2 |\n";
+        self::assertSame(['markdown-table-separator-row'], self::rules(CarveRenderer::safe()->lint($source)));
+
+        $renderer = CarveRenderer::safe(new CarveConfig(lintRules: ['markdown-table-separator-row' => RuleState::Off]));
+        self::assertSame([], self::rules($renderer->lint($source)));
+    }
+
+    #[Test]
     public function testLintRulesApplyToIncludedLint(): void
     {
         $root = __DIR__ . '/Fixtures/includes';

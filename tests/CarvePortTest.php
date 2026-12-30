@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Include\IncludeFailure;
 use MarkupCarve\Carve\Include\IncludeRequest;
@@ -17,6 +18,7 @@ use MarkupCarve\Tempest\ExtensionFactory;
 use MarkupCarve\Tempest\IncludeOptions;
 use MarkupCarve\Tempest\Validation\ValidCarve;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class CarvePortTest extends TestCase
@@ -138,5 +140,38 @@ final class CarvePortTest extends TestCase
         $result = $renderer->renderIncluded("{{ a }}\n\n{{ b }}", new IncludeOptions(warningLimit: 1));
         self::assertCount(1, array_filter($result->warnings, static fn (array $warning): bool => $warning['code'] === 'include-not-found'));
         self::assertGreaterThanOrEqual(1, $result->suppressedWarnings);
+    }
+
+    #[Test]
+    public function testResolverCallLimitCapsTheIncludes(): void
+    {
+        $renderer = CarveRenderer::safe(includeResolver: $this->echoingResolver());
+        $result = $renderer->renderIncluded("{{ first }}\n\n{{ second }}", new IncludeOptions(resolverCallLimit: 1));
+
+        self::assertStringContainsString('Text of first', $result->html);
+        self::assertStringNotContainsString('Text of second', $result->html);
+        self::assertContains('include-budget', array_column($result->warnings, 'code'));
+    }
+
+    #[Test]
+    #[TestWith([-1])]
+    #[TestWith([1001])]
+    public function testRefusesAResolverCallLimitOutsideTheCap(int $limit): void
+    {
+        $renderer = CarveRenderer::safe(includeResolver: $this->echoingResolver());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('between 0 and 1000');
+        $renderer->renderIncluded('{{ first }}', new IncludeOptions(resolverCallLimit: $limit));
+    }
+
+    private function echoingResolver(): IncludeResolver
+    {
+        return new class implements IncludeResolver {
+            public function resolve(IncludeRequest $request): IncludeResponse
+            {
+                return new IncludeResponse(text: 'Text of ' . $request->path, id: $request->path);
+            }
+        };
     }
 }

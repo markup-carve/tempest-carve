@@ -42,6 +42,8 @@ $html = $carve->render($source, CarveProfile::Comment);
 
 `extensions` accepts Carve `ExtensionDefinition` and `ExtensionProvider` objects, or their container-resolvable class names. This adapter also supplies the names `tabs`, `mermaid`, `plantuml` (including `puml` fences), `fenced_render` with a `language` option, and `tempest_highlight`. The names `lowercase_heading_ids` and `ascii_heading_ids` moved to `headingIds`. The engine bundle names are available through `EngineExtensionFactory::types()`. Option arrays use a `type` and snake case factory parameter names. `wikilinks` accepts `url_template`, `url_generator`, `css_class`, and `new_window`. Unknown names and options fail at startup.
 
+`table_chart` (the engine's `carve.tableChart`) draws a chart from each pipe table with the attribute `chart=bar`, `chart=line` or `chart=pie`, and keeps the table below it. The page needs Chart.js and a script that passes it the JSON in the `chart` element. `['type' => 'table_chart', 'table' => 'details', 'summary' => 'Data']` puts the table in a collapsed `<details>`.
+
 A `CarveRenderer` created without the container reads `extensions` from its `CarveConfig` too, unless its own `$extensions` argument is given. Class names need the container, so they are refused there; pass the extension object instead.
 
 A diagram fence keeps its id, classes, other attributes and title on the rendered element. With `mermaid`, `fenced_render`, or `plantuml` with a `language`, the element also gets `role="img"` and an `aria-label` with the fence language, so a screen reader announces the diagram instead of reading its source. Write a better name on the fence with `{aria-label="Login flow"}` or `{aria-labelledby="some-id"}`. A `role` you set is kept too.
@@ -79,10 +81,10 @@ return new CarveConfig(
 );
 ```
 
-A Carve `Rules` object built from `RuleSetting` values with `LintRule` cases is accepted as well. An unknown rule id fails at startup. Rules not listed keep their engine default.
+A Carve `Rules` object built from `RuleSetting` values with `LintRule` cases is accepted as well. An unknown rule id fails at startup. Rules not listed keep their engine default. Since carve-php 0.2.4 `markdown-table-separator-row` is on by default and reports the `|---|` row of a pasted Markdown table.
 
 ## Cache and includes
 
 Caching is off by default. A cache key covers source, target, profile, rendering policy, extensions, writers, renderers, and `cacheKeySalt`. A custom extension, writer, or renderer with nonserializable state requires an explicit salt. Change the salt when its behavior changes.
 
-`includeResolver` is a container-resolvable Carve `IncludeResolver`. Its `resolve(IncludeRequest $request): IncludeResponse` method receives `path`, `from`, `options`, `section`, and `budget`. Return `new IncludeResponse(text: $source, id: $stableId)` for a document or `new IncludeResponse(failure: IncludeFailure::NotFound)` for a missing one. All parsing and rendering use the 0.2 include resolver. Include output is cached only when the resolver also implements `IncludeCacheKeyProvider`. `IncludeOptions` can narrow depth and byte limits and set `warningLimit`, the number of include diagnostics to keep. Carve has no resolver-call limit, so a nondefault `resolverCallLimit` fails explicitly.
+`includeResolver` is a container-resolvable Carve `IncludeResolver`. Its `resolve(IncludeRequest $request): IncludeResponse` method receives `path`, `from`, `options`, `section`, and `budget`. Return `new IncludeResponse(text: $source, id: $stableId)` for a document or `new IncludeResponse(failure: IncludeFailure::NotFound)` for a missing one. All parsing and rendering use the 0.2 include resolver. Include output is cached only when the resolver also implements `IncludeCacheKeyProvider`. `IncludeOptions` can narrow depth and byte limits and set `warningLimit`, the number of include diagnostics to keep. `resolverCallLimit` caps the includes of one document, refused ones too. It is 1,000 by default and accepts 0 to 1,000. An include past the cap stays unexpanded and `include-budget` reports it.
