@@ -34,6 +34,33 @@ final readonly class RenderExcerpt
 Run `php tempest discovery:generate --no-interaction` after installing or
 updating the package when the application uses a discovery cache.
 
+## Several texts on one page
+
+Two texts on one page repeat their ids, for example `fn1` or the ids of equal
+headings, and a footnote link in the second text then jumps to the first one.
+Give each text its own id prefix:
+
+```html
+<x-carve :content="$article" id-prefix="article-" />
+<x-carve :content="$comment->body" :id-prefix="'comment-' . $comment->id . '-'" />
+```
+
+The methods that return HTML take it as their last argument, and
+`withIdPrefix()` returns a renderer that uses it for every call, its named
+renderers included:
+
+```php
+$html = $carve->render($source, idPrefix: 'article-');
+$report = $carve->renderWithReport($source, idPrefix: 'article-');
+$html = $carve->withIdPrefix('article-')->named('comments')->render($source);
+```
+
+The prefix goes in front of every id, in-page link and id reference of the
+rendered HTML. HTML that the engine does not write keeps its ids: raw HTML with
+`rawHtml: true`, and the HTML string of a closure in `renderers`. The prefix may
+contain ASCII letters, digits, hyphens, underscores, dots and tildes; anything
+else throws `CarveOptionError`. Markdown, text and ANSI output do not change.
+
 ## Output formats
 
 `render()` and `renderHtml()` return safe HTML. The service retains `renderMarkdown()`, `renderPlainText()`, and `renderAnsi()` and the matching console choices. They use Carve's writer registry. The engine supplies the corresponding writers. The view component always uses HTML.
@@ -166,7 +193,8 @@ final class Post
 The column holds the source string. `$post->body->source` is the stored
 markup, `$post->body->html()` renders it with the discovered renderer, and
 `$post->body->html('comment')` uses a named renderer. Rendering happens on
-first access and is memoized per renderer name. A plain string assigned to
+first access and is memoized per renderer name and id prefix;
+`$post->body->html(idPrefix: 'post-12-')` sets the prefix. A plain string assigned to
 the property is cast on mapping.
 
 ## Code highlighting

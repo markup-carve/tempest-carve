@@ -21,6 +21,7 @@ use Tempest\Validation\SkipValidation;
  *     {!! $post->body !!} // rendered HTML
  *     $post->body->source // the stored markup
  *     $post->body->html('comment') // through a named renderer
+ *     $post->body->html(idPrefix: 'post-1-') // with its own ids, for a page that shows several texts
  *
  * The database column holds the plain source string.
  */
@@ -41,12 +42,12 @@ final class CarveContent implements Stringable
     ) {
     }
 
-    public function html(?string $renderer = null): string
+    public function html(?string $renderer = null, ?string $idPrefix = null): string
     {
-        $key = $renderer ?? '';
+        $key = serialize([$renderer, $idPrefix]);
         if (!isset($this->rendered[$key])) {
             $base = $this->renderer ?? CarveRenderer::safe();
-            $this->rendered[$key] = ($renderer === null ? $base : $base->named($renderer))->render($this->source);
+            $this->rendered[$key] = ($renderer === null ? $base : $base->named($renderer))->render($this->source, idPrefix: $idPrefix);
         }
 
         return $this->rendered[$key];

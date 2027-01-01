@@ -32,6 +32,16 @@ The default profile is `full`. `CarveProfile` offers `Full`, `Article`, `Comment
 
 `headingIds` accepts `off`, `keep-case`, `lower`, `ascii`, `ascii-lower`, `ascii-strict`, or `ascii-strict-lower`. `mode` accepts `interactive` or `static`. `sections` controls heading sections, `smartTypography` is a boolean, and `sourceLines` adds source line attributes. `softBreakMode` maps to the engine `softBreak` option (`newline`, `space`, or `br`).
 
+`idPrefix` goes in front of every id and in-page link of the HTML. It is empty by default. Texts that share a page need different values, so it is usually set per call or with the `id-prefix` attribute, which both replace the configured value; an empty string turns it off. See [Several texts on one page](usage.md#several-texts-on-one-page).
+
+Three more options are passed to the engine's HTML renderer unchanged:
+
+| Option | Does |
+| --- | --- |
+| `symbols` | Maps a symbol name to its output, so `:star:` becomes the value of `star`. The values are written unescaped; never take them from untrusted input. |
+| `labels` | A `MarkupCarve\Carve\Option\Labels` object with the generated texts, such as `new Labels(admonitionWarning: 'Warnung')`. |
+| `roundtrip` | Writes what HTML import reads back, such as the frontmatter in a `<template>`. Off by default. Leave `idPrefix` empty with it. |
+
 The profile applies to every output format. A one-off profile can be passed to `render()`, `renderHtml()`, `renderMarkdown()`, `renderPlainText()`, `renderAnsi()`, or `renderWithReport()`:
 
 ```php
@@ -85,6 +95,6 @@ A Carve `Rules` object built from `RuleSetting` values with `LintRule` cases is 
 
 ## Cache and includes
 
-Caching is off by default. A cache key covers source, target, profile, rendering policy, extensions, writers, renderers, and `cacheKeySalt`. A custom extension, writer, or renderer with nonserializable state requires an explicit salt. Change the salt when its behavior changes.
+Caching is off by default. A cache key covers source, target, profile, id prefix, rendering policy, extensions, writers, renderers, and `cacheKeySalt`. A custom extension, writer, or renderer with nonserializable state requires an explicit salt. Change the salt when its behavior changes.
 
 `includeResolver` is a container-resolvable Carve `IncludeResolver`. Its `resolve(IncludeRequest $request): IncludeResponse` method receives `path`, `from`, `options`, `section`, and `budget`. Return `new IncludeResponse(text: $source, id: $stableId)` for a document or `new IncludeResponse(failure: IncludeFailure::NotFound)` for a missing one. All parsing and rendering use the 0.2 include resolver. Include output is cached only when the resolver also implements `IncludeCacheKeyProvider`. `IncludeOptions` can narrow depth and byte limits and set `warningLimit`, the number of include diagnostics to keep. `resolverCallLimit` caps the includes of one document, refused ones too. It is 1,000 by default and accepts 0 to 1,000. An include past the cap stays unexpanded and `include-budget` reports it.

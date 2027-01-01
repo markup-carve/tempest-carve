@@ -74,6 +74,8 @@ final class CarveRenderer
 
     private readonly string $configurationFingerprint;
 
+    private string $idPrefix;
+
     /**
      * @param \MarkupCarve\Tempest\CarveConfig $config
      * @param \Tempest\Cache\Cache|null $cache
@@ -102,8 +104,9 @@ final class CarveRenderer
             $this->writers->register($writer);
         }
         $this->configurationFingerprint = $this->configurationFingerprint();
-        // Unknown lint rule ids fail at startup, like unknown extension names.
-        new Options(rules: $config->lintRules);
+        $this->idPrefix = $config->idPrefix;
+        // Unknown lint rule ids and a bad id prefix fail at startup, like unknown extension names.
+        new Options(rules: $config->lintRules, idPrefix: $config->idPrefix);
     }
 
     /**
@@ -124,14 +127,18 @@ final class CarveRenderer
         return new self($config ?? new CarveConfig(), $cache, $extensions, $namedRenderers, $includeResolver);
     }
 
-    public function render(string $source, CarveProfile|string|null $profile = null): string
+    /**
+     * `$idPrefix` goes in front of every id and in-page link of the HTML; give each text of a page its own. Null takes
+     * the configured one.
+     */
+    public function render(string $source, CarveProfile|string|null $profile = null, ?string $idPrefix = null): string
     {
-        return $this->renderHtml($source, $profile);
+        return $this->renderHtml($source, $profile, $idPrefix);
     }
 
-    public function renderHtml(string $source, CarveProfile|string|null $profile = null): string
+    public function renderHtml(string $source, CarveProfile|string|null $profile = null, ?string $idPrefix = null): string
     {
-        return $this->renderOutput(OutputFormat::Html, $source, $profile);
+        return $this->renderOutput(OutputFormat::Html, $source, $profile, $idPrefix ?? $this->idPrefix);
     }
 
     public function renderMarkdown(string $source, CarveProfile|string|null $profile = null): string
@@ -155,15 +162,31 @@ final class CarveRenderer
             ?? throw new InvalidArgumentException(sprintf('Unknown Carve renderer %s.', $name));
     }
 
+    /**
+     * A renderer that uses the prefix where a call gives none, its named renderers included.
+     */
+    public function withIdPrefix(string $idPrefix): self
+    {
+        $renderer = clone $this;
+        $renderer->idPrefix = $idPrefix;
+        foreach ($this->namedRenderers as $name => $named) {
+            $renderer->namedRenderers[$name] = $named->withIdPrefix($idPrefix);
+        }
+
+        return $renderer;
+    }
+
     public function renderIncluded(
         string $source,
         ?IncludeOptions $options = null,
         CarveProfile|string|null $profile = null,
+        ?string $idPrefix = null,
     ): IncludeRenderResult {
         if ($this->includeResolver === null) {
             throw new InvalidArgumentException('No Carve include resolver is configured.');
         }
         $options ??= new IncludeOptions();
+        $idPrefix ??= $this->idPrefix;
         if ($options->resolverCallLimit < 0 || $options->resolverCallLimit > 1000) {
             throw new InvalidArgumentException('The include resolverCallLimit must be between 0 and 1000, the maximum Carve allows per document.');
         }
@@ -174,7 +197,7 @@ final class CarveRenderer
         $includeSources = [];
         $resolver = $this->capturingResolver($this->includeResolver, $includeSources);
         $includes = new Includes($resolver, $options->currentPath, $options->depthLimit, $options->byteBudget, $options->warningLimit, $options->resolverCallLimit);
-        $engineOptions = $this->options($profile, $includes);
+        $engineOptions = $this->options($profile, $includes, idPrefix: $idPrefix);
         $parsed = Carve::parseWithDiagnostics($source, new Options(
             extensions: $this->htmlExtensions(),
             headingIds: HeadingIds::from($this->config->headingIds),
@@ -194,7 +217,7 @@ final class CarveRenderer
             if ($resolverKeyBefore === $resolverKeyAfter) {
                 $context = json_encode([
                     self::CACHE_SCHEMA, $this->configurationFingerprint, $resolverKeyAfter,
-                    $dependencies, $options, $profile instanceof CarveProfile ? $profile->value : $profile,
+                    $dependencies, $options, $profile instanceof CarveProfile ? $profile->value : $profile, bin2hex($idPrefix),
                 ], JSON_THROW_ON_ERROR);
                 $key = 'tempest-carve.include.' . hash('sha256', $context . "\0" . $source);
                 $cached = $this->cache->resolve($key, $render, $this->config->cacheExpiration);
@@ -224,9 +247,15 @@ final class CarveRenderer
         bool $strictLosses = false,
         int $maxRenderLosses = 100,
         CarveProfile|string|null $profile = null,
+        ?string $idPrefix = null,
     ): RenderReport {
         $maxRenderLosses = max(0, $maxRenderLosses);
-        $options = $this->options($profile, strictLosses: $strictLosses, maxLosses: $strictLosses ? OptionDefault::Unset : PHP_INT_MAX);
+        $options = $this->options(
+            $profile,
+            strictLosses: $strictLosses,
+            maxLosses: $strictLosses ? OptionDefault::Unset : PHP_INT_MAX,
+            idPrefix: $idPrefix ?? $this->idPrefix,
+        );
         $result = $this->renderEngine($source, $options);
         $positions = new DiagnosticPositions($source);
         $parse = [];
@@ -323,10 +352,10 @@ final class CarveRenderer
         return Carve::importDocument($source, host: new PhpImport($format));
     }
 
-    private function renderOutput(OutputFormat $output, string $source, CarveProfile|string|null $profile): string
+    private function renderOutput(OutputFormat $output, string $source, CarveProfile|string|null $profile, string $idPrefix = ''): string
     {
-        $render = function () use ($output, $source, $profile): string {
-            $options = $this->options($profile);
+        $render = function () use ($output, $source, $profile, $idPrefix): string {
+            $options = $this->options($profile, idPrefix: $idPrefix);
             if ($output === OutputFormat::Html) {
                 return $this->renderEngine($source, $options)->html;
             }
@@ -353,7 +382,7 @@ final class CarveRenderer
         if (!$this->config->cacheEnabled || $this->cache === null) {
             return $render();
         }
-        $key = $this->cacheKey($output, $source, $profile);
+        $key = $this->cacheKey($output, $source, $profile, $idPrefix);
         $value = $this->cache->resolve($key, $render, $this->config->cacheExpiration);
         if (is_string($value)) {
             return $value;
@@ -448,6 +477,7 @@ final class CarveRenderer
         ?Includes $includes = null,
         bool $strictLosses = false,
         OptionDefault|int $maxLosses = OptionDefault::Unset,
+        string $idPrefix = '',
     ): Options {
         $codeBlockRenderer = null;
         $headingShift = 0;
@@ -512,6 +542,10 @@ final class CarveRenderer
             renderers: new Renderers($renderers),
             strictLosses: $strictLosses,
             maxLosses: $maxLosses,
+            idPrefix: $idPrefix,
+            symbols: $this->config->symbols,
+            labels: $this->config->labels ?? OptionDefault::Unset,
+            roundtrip: $this->config->roundtrip,
         );
     }
 
@@ -709,11 +743,11 @@ final class CarveRenderer
         ];
     }
 
-    private function cacheKey(OutputFormat $output, string $source, CarveProfile|string|null $profile): string
+    private function cacheKey(OutputFormat $output, string $source, CarveProfile|string|null $profile, string $idPrefix): string
     {
         $configuration = json_encode([
             self::CACHE_SCHEMA, $output->value, $this->configurationFingerprint,
-            $profile instanceof CarveProfile ? $profile->value : $profile,
+            $profile instanceof CarveProfile ? $profile->value : $profile, bin2hex($idPrefix),
         ], JSON_THROW_ON_ERROR);
 
         return 'tempest-carve.' . hash('sha256', $configuration . "\0" . $source);
@@ -738,7 +772,7 @@ final class CarveRenderer
             $this->config->profileName(), $this->config->smartTypography, $this->config->softBreakMode, $this->config->sourceLines,
             $this->config->headingIds, $this->config->mode, $this->config->sections,
             $this->config->rawHtml, $this->config->urlPolicy, $extensions, $writers, $renderers,
-            $this->config->cacheKeySalt,
+            $this->config->cacheKeySalt, $this->config->symbols, $this->config->labels, $this->config->roundtrip,
         ], JSON_THROW_ON_ERROR);
 
         return hash('sha256', $configuration);
