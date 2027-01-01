@@ -28,6 +28,15 @@ the Composer setting that allows it until Tempest releases a fix.
 <x-carve :content="$document" />
 ```
 
+Give each text its own `id-prefix` when a page shows more than one, so that
+footnotes and equal headings do not share ids (see
+[Several texts on one page](docs/usage.md#several-texts-on-one-page)):
+
+```html
+<x-carve :content="$article" id-prefix="article-" />
+<x-carve :content="$comment" id-prefix="comment-" />
+```
+
 This release uses Carve 0.2 through carve-php 0.2. The renderer supports named configurations, profiles, diagnostics, includes, caching, lint, formatting, HTML import, validation, and a model property type. Markdown, text, and ANSI service methods use Carve's built-in writers. Markdown import uses the engine importer.
 
 Tempest discovers the component and its `CarveRenderer` initializer from the

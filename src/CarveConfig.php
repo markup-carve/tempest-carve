@@ -29,6 +29,7 @@ final readonly class CarveConfig
      * @param class-string<\MarkupCarve\Carve\Include\IncludeResolver>|null $includeResolver
      * @param array<string, 'standard'|\Closure|array{standard: array<string, string>}> $renderers
      * @param \MarkupCarve\Carve\Option\Rules|array<string, \MarkupCarve\Carve\Option\RuleState> $lintRules
+     * @param string $idPrefix Text before every id in the HTML and every link to one, so several texts can share a page.
      */
     public function __construct(
         public CarveProfile|string $profile = CarveProfile::Full,
@@ -50,6 +51,7 @@ final readonly class CarveConfig
         public string $softBreakMode = 'newline',
         public array $renderers = [],
         public Rules|array $lintRules = [],
+        public string $idPrefix = '',
     ) {
     }
 
