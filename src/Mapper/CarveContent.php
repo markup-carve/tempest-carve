@@ -44,7 +44,7 @@ final class CarveContent implements Stringable
 
     public function html(?string $renderer = null, ?string $idPrefix = null): string
     {
-        $key = json_encode([$renderer, $idPrefix], JSON_THROW_ON_ERROR);
+        $key = serialize([$renderer, $idPrefix]);
         if (!isset($this->rendered[$key])) {
             $base = $this->renderer ?? CarveRenderer::safe();
             $this->rendered[$key] = ($renderer === null ? $base : $base->named($renderer))->render($this->source, idPrefix: $idPrefix);

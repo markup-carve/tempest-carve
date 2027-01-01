@@ -172,6 +172,22 @@ final class IdPrefixTest extends IntegrationTestCase
         CarveRenderer::safe()->render('= Title', idPrefix: 'a b');
     }
 
+    #[Test]
+    public function testAPrefixThatIsNoTextIsRefusedTheSameWayWithACache(): void
+    {
+        $cached = new CarveRenderer(new CarveConfig(cacheEnabled: true), new GenericCache(new ArrayAdapter()));
+        $refused = 0;
+        foreach ([$cached->render(...), (new CarveContent('= Title'))->html(...)] as $render) {
+            try {
+                $render(...($refused === 0 ? ['= Title'] : []), idPrefix: "\xff");
+            } catch (CarveOptionError) {
+                $refused++;
+            }
+        }
+
+        self::assertSame(2, $refused);
+    }
+
     /**
      * @return list<string>
      */

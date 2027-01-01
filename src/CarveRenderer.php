@@ -217,7 +217,7 @@ final class CarveRenderer
             if ($resolverKeyBefore === $resolverKeyAfter) {
                 $context = json_encode([
                     self::CACHE_SCHEMA, $this->configurationFingerprint, $resolverKeyAfter,
-                    $dependencies, $options, $profile instanceof CarveProfile ? $profile->value : $profile, $idPrefix,
+                    $dependencies, $options, $profile instanceof CarveProfile ? $profile->value : $profile, bin2hex($idPrefix),
                 ], JSON_THROW_ON_ERROR);
                 $key = 'tempest-carve.include.' . hash('sha256', $context . "\0" . $source);
                 $cached = $this->cache->resolve($key, $render, $this->config->cacheExpiration);
@@ -747,7 +747,7 @@ final class CarveRenderer
     {
         $configuration = json_encode([
             self::CACHE_SCHEMA, $output->value, $this->configurationFingerprint,
-            $profile instanceof CarveProfile ? $profile->value : $profile, $idPrefix,
+            $profile instanceof CarveProfile ? $profile->value : $profile, bin2hex($idPrefix),
         ], JSON_THROW_ON_ERROR);
 
         return 'tempest-carve.' . hash('sha256', $configuration . "\0" . $source);
