@@ -543,6 +543,9 @@ final class CarveRenderer
             strictLosses: $strictLosses,
             maxLosses: $maxLosses,
             idPrefix: $idPrefix,
+            symbols: $this->config->symbols,
+            labels: $this->config->labels ?? OptionDefault::Unset,
+            roundtrip: $this->config->roundtrip,
         );
     }
 
@@ -769,7 +772,7 @@ final class CarveRenderer
             $this->config->profileName(), $this->config->smartTypography, $this->config->softBreakMode, $this->config->sourceLines,
             $this->config->headingIds, $this->config->mode, $this->config->sections,
             $this->config->rawHtml, $this->config->urlPolicy, $extensions, $writers, $renderers,
-            $this->config->cacheKeySalt,
+            $this->config->cacheKeySalt, $this->config->symbols, $this->config->labels, $this->config->roundtrip,
         ], JSON_THROW_ON_ERROR);
 
         return hash('sha256', $configuration);

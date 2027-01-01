@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Tempest;
 
+use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\Rules;
 use Tempest\DateTime\Duration;
 
@@ -30,6 +31,9 @@ final readonly class CarveConfig
      * @param array<string, 'standard'|\Closure|array{standard: array<string, string>}> $renderers
      * @param \MarkupCarve\Carve\Option\Rules|array<string, \MarkupCarve\Carve\Option\RuleState> $lintRules
      * @param string $idPrefix Text before every id in the HTML and every link to one, so several texts can share a page.
+     * @param array<string, string> $symbols Trusted HTML for each `:name:`, written unescaped.
+     * @param \MarkupCarve\Carve\Option\Labels|null $labels
+     * @param bool $roundtrip Write what HTML import reads back, such as frontmatter in a `<template>`.
      */
     public function __construct(
         public CarveProfile|string $profile = CarveProfile::Full,
@@ -52,6 +56,9 @@ final readonly class CarveConfig
         public array $renderers = [],
         public Rules|array $lintRules = [],
         public string $idPrefix = '',
+        public array $symbols = [],
+        public ?Labels $labels = null,
+        public bool $roundtrip = false,
     ) {
     }
 
