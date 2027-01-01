@@ -34,6 +34,14 @@ The default profile is `full`. `CarveProfile` offers `Full`, `Article`, `Comment
 
 `idPrefix` goes in front of every id and in-page link of the HTML. It is empty by default. Texts that share a page need different values, so it is usually set per call or with the `id-prefix` attribute, which both replace the configured value; an empty string turns it off. See [Several texts on one page](usage.md#several-texts-on-one-page).
 
+Three more options are passed to the engine's HTML renderer unchanged:
+
+| Option | Does |
+| --- | --- |
+| `symbols` | Maps a symbol name to its output, so `:star:` becomes the value of `star`. The values are written unescaped; never take them from untrusted input. |
+| `labels` | A `MarkupCarve\Carve\Option\Labels` object with the generated texts, such as `new Labels(admonitionWarning: 'Warnung')`. |
+| `roundtrip` | Writes what HTML import reads back, such as the frontmatter in a `<template>`. Off by default. Leave `idPrefix` empty with it. |
+
 The profile applies to every output format. A one-off profile can be passed to `render()`, `renderHtml()`, `renderMarkdown()`, `renderPlainText()`, `renderAnsi()`, or `renderWithReport()`:
 
 ```php
